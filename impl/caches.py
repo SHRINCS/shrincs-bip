@@ -436,3 +436,32 @@ def bds_state_update(
   # Distribute the round's budget of treehash updates.
   for _ in range((tree_depth - bds_k) // 2):
     bds_treehash_update(bds_state, sk_seed, pk_seed, tree_depth)
+
+def bds_state_sync(
+    bds_state: dict, leaf_index: UInt64, sk_seed: Bytes[16], pk_seed: Bytes[16], tree_depth: UInt8
+) -> bool:
+  """
+  The BDS state synchronization function. Brings a BDS state which is behind the signing leaf
+  forward to it, by replaying `bds_state_update` once per missing position. The update does not
+  depend on the signed messages, so this reproduces exactly the state of a signer that was never
+  interrupted. A state falls behind when a power loss interrupts signing after the incremented
+  state counter is persisted, or when the state is restored from a backup.
+
+  - Inputs:
+    - `bds_state`: a BDS state from `bds_state_init`.
+    - `leaf_index`: a 64-bit unsigned integer, the index of the signing leaf in the FXMSS layer.
+    - `sk_seed`: a 16-byte secret.
+    - `pk_seed`: a 16-byte public seed.
+    - `tree_depth`: an 8-bit unsigned integer, the depth of the BXMSS tree.
+  - Output:
+    - a boolean indicating if the state is now positioned at `leaf_index`. False means the state
+      is ahead of the leaf: the state counter went backwards, and the signer must refuse stateful signing.
+
+  This function is only used in the stateful path, and only by the signer.
+  """
+  if bds_state['leaf_index'] > leaf_index:
+    return False # the state counter went backwards
+
+  while bds_state['leaf_index'] < leaf_index:
+    bds_state_update(bds_state, sk_seed, pk_seed, tree_depth)
+  return True

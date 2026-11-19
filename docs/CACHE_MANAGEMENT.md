@@ -277,9 +277,9 @@ def fxmss_sign_from_auth_path(
 
 A BXMSS tree of depth `d` has `2**d` WOTS+C leaves, so caching it in the full form costs `16 * 2**d` bytes - 16 MiB at depth 20 (while the naive signer instead regenerates most of the tree for every signature). Because BXMSS consumes leaves strictly left to right, computing successive authentication paths cheaply is the classic Merkle tree traversal problem, and we adopt its standard solution: the BDS algorithm[^bds], also used by XMSS implementations[^xmss].
 
-BDS rests on three observations. 
-1. Authentication paths overlap: moving to the next leaf, only the nodes up to the path's first left-turn change. 
-2. Every left node entering a path is the parent of two nodes the signer held shortly before: the BDS state remembers the required right child in `keep`, so each left node costs a single call to `H`. 
+BDS rests on three observations.
+1. Authentication paths overlap: moving to the next leaf, only the nodes up to the path's first left-turn change.
+2. Every left node entering a path is the parent of two nodes the signer held shortly before: the BDS state remembers the required right child in `keep`, so each left node costs a single call to `H`.
 3. Every right node entering a path can be built gradually in advance: a treehash instance per layer assembles the next right node of that layer a few leaves at a time, while the right nodes of the top `bds_k - 1` layers are computed once at key generation and held in `retain` forever.
 
 Per signature, the signer then computes at most `(d - bds_k)/2 + 1` WOTS+C leaves and about `3 * (d - bds_k)/2` compression calls, while storing at most `3*d + d/2 - 3*bds_k - 2 + 2**bds_k` nodes of 16 bytes each. The parameter `bds_k` trades memory for time: it must satisfy `2 <= bds_k <= d` with `d - bds_k` even, and each increment of 2 removes one leaf computation per signature while roughly quadrupling the retained nodes.
@@ -295,9 +295,18 @@ Per signature, the signer then computes at most `(d - bds_k)/2 + 1` WOTS+C leave
 
 At depth 20, one kilobyte of BDS state makes stateful signing roughly <!-- CONST START BXMSS_20_BDS_SIGN_SPEED_RATIO -->98075<!-- CONST END BXMSS_20_BDS_SIGN_SPEED_RATIO -->x faster.
 
-The signer builds the initial state with `bds_state_init`. For each stateful signature, it selects the leaf from the state counter with [`shrincs_sf_leaf_select`](../SHRINCS.md#shrincs_sf_leaf_select), reads that leaf's authentication path with `bds_auth_path`, generates the signature with `fxmss_sign_from_auth_path`, and then advances the state with `bds_state_update`.
+The signer builds the initial state with `bds_state_init`, and then produces each stateful signature as follows:
+1. Select the signing leaf from the state counter with [`shrincs_sf_leaf_select`](../SHRINCS.md#shrincs_sf_leaf_select).
+2. Bring the state to that leaf with `bds_state_sync`. If the state is ahead of the leaf, refuse stateful signing.
+3. Persist the incremented state counter, as in [Store-then-Sign](state.md#store-then-sign).
+4. Read the leaf's authentication path with `bds_auth_path`, and generate the signature with `fxmss_sign_from_auth_path`.
+5. Advance the state with `bds_state_update`, and persist it.
 
-Unlike the other caches, a BDS state depends on the position of the next leaf, which it records in its `leaf_index` field. This field is a consistency check against the leaf selected from the state counter: `bds_auth_path` refuses a state positioned at any other leaf. A state behind the counter, such as one restored from a backup, is brought forward by running `bds_state_update` once per missing position, which reproduces exactly the state the signer would have held. A state ahead of the counter indicates that the counter went backwards, and the signer must refuse stateful signing, as discussed in [On Managing Caches](../SHRINCS.md#on-managing-caches).
+Unlike the other caches, a BDS state depends on the position of the next leaf, which it records in its `leaf_index` field. This field is a consistency check against the leaf selected from the state counter: `bds_auth_path` refuses a state positioned at any other leaf, and `bds_state_sync` refuses a state ahead of it. A state ahead of the counter indicates that the counter went backwards, and the signer must refuse stateful signing, as discussed in [On Managing Caches](../SHRINCS.md#on-managing-caches). The check only works in one direction: a state at or behind the counter does not show that the counter is correct, which remains the job of the counter's own storage.
+
+A state behind the counter is expected after a power loss, or when the state is restored from a backup. A power loss between steps 3 and 5, such as a _tearing_ event when a contactless smart card leaves the reader's field[^tearing], leaves the persisted state one position behind the counter, and `j` consecutive interruptions leave it `j` positions behind. As the counter is persisted first, an interruption never leaves the state ahead of it. `bds_state_sync` then replays one update per missing position, each costing as much as the update after a signature. The update does not depend on the signed messages, so the replay reproduces exactly the state of a signer that was never interrupted. The BDSFix algorithm from the same work recovers from `j` consecutive interruptions up to 8 times faster than `j` sequential updates, and signers which expect many of them may use it instead.
+
+Persisting the state in step 5 should be atomic, so that an interrupted write leaves either the previous or the updated state, for instance by alternating between two copies. A torn write which mixes the two is not repaired by `bds_state_sync`: signing with it fails or yields invalid signatures, which the self-verification recommended in [On Managing Caches](../SHRINCS.md#on-managing-caches) catches, and the signer then rebuilds the state with `bds_state_init` and `bds_state_sync`.
 
 ### `bds_state_init(...)`
 
@@ -528,7 +537,42 @@ def bds_state_update(
 ```
 <!-- DOC END bds_state_update -->
 
+### `bds_state_sync(...)`
+
+<!-- DOC START bds_state_sync -->
+The BDS state synchronization function. Brings a BDS state which is behind the signing leaf
+forward to it, by replaying `bds_state_update` once per missing position. The update does not
+depend on the signed messages, so this reproduces exactly the state of a signer that was never
+interrupted. A state falls behind when a power loss interrupts signing after the incremented
+state counter is persisted, or when the state is restored from a backup.
+
+- Inputs:
+  - `bds_state`: a BDS state from `bds_state_init`.
+  - `leaf_index`: a 64-bit unsigned integer, the index of the signing leaf in the FXMSS layer.
+  - `sk_seed`: a 16-byte secret.
+  - `pk_seed`: a 16-byte public seed.
+  - `tree_depth`: an 8-bit unsigned integer, the depth of the BXMSS tree.
+- Output:
+  - a boolean indicating if the state is now positioned at `leaf_index`. False means the state
+    is ahead of the leaf: the state counter went backwards, and the signer must refuse stateful signing.
+
+This function is only used in the stateful path, and only by the signer.
+
+```py
+def bds_state_sync(
+    bds_state: dict, leaf_index: UInt64, sk_seed: Bytes[16], pk_seed: Bytes[16], tree_depth: UInt8
+) -> bool:
+  if bds_state['leaf_index'] > leaf_index:
+    return False # the state counter went backwards
+
+  while bds_state['leaf_index'] < leaf_index:
+    bds_state_update(bds_state, sk_seed, pk_seed, tree_depth)
+  return True
+```
+<!-- DOC END bds_state_sync -->
+
 ## References
 
 [^bds]: https://doi.org/10.1007/978-3-540-88403-3_5 - "Merkle Tree Traversal Revisited" by Buchmann, Dahmen, and Schneider.
 [^xmss]: https://www.rfc-editor.org/rfc/rfc8391.html
+[^tearing]: https://doi.org/10.1007/978-3-031-97260-7_21 - "Tearing Solutions for Tree Traversal in Stateful Hash-Based Cryptography" by El Hirch, Custers, and van Vredendaal.

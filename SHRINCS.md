@@ -2646,9 +2646,9 @@ Signers MUST select the stateful signing leaf only from the state counter and th
 The rules defined in [On Managing State](#on-managing-state) do not apply to caches: a cache may be backed up and restored, kept in mutable storage, and exported and imported. How a restored cache can be used depends on what it is derived from:
 
 - The Stateless Cache and the UXMSS Cache are derived only from the secret key. A restored copy is usable as it is, and a lost one can be regenerated from scratch at any time.
-- The BXMSS Cache is also derived from the position of the next leaf, which the BDS state records as `leaf_index`. 
+- The BXMSS Cache is also derived from the position of the next leaf, which the BDS state records as `leaf_index`.
 
-A BDS state behind the counter, such as one restored from a backup, can only be used after it is brought forward to the counter (see [The BXMSS Cache](docs/CACHE_MANAGEMENT.md#the-bxmss-cache)). A BDS state ahead of the counter indicates that the counter went backwards: correct state is not available, and the signer MUST refuse stateful signing.
+A BDS state behind the counter, such as one restored from a backup or left behind by a power loss while signing, can only be used after it is brought forward to the counter (see [The BXMSS Cache](docs/CACHE_MANAGEMENT.md#the-bxmss-cache)). A BDS state ahead of the counter indicates that the counter went backwards: correct state is not available, and the signer MUST refuse stateful signing.
 
 The three constructions, their algorithms, and their exact storage requirements are specified in [docs/CACHE_MANAGEMENT.md](docs/CACHE_MANAGEMENT.md), together with the operational rules for using them. Their reference implementation is exercised over its entire signing budget by [`impl/test.py`](impl/test.py).
 

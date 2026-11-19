@@ -1,5 +1,5 @@
 from copy import deepcopy
-from random import randbytes
+from random import getrandbits, randbytes
 from typing import get_args, get_type_hints
 from shrincs import shrincs_sign, shrincs_keygen, shrincs_verify
 from shrincs import FXMSS_SHAPE_UNBALANCED, FXMSS_SHAPE_BALANCED, FXMSS_HEIGHT
@@ -9,7 +9,7 @@ from shrincs import SPHX_LAYER_COUNT, SPHX_XMSS_HEIGHT
 from shrincs import xmss_node, xmss_sign, fxmss_node, fxmss_sign, fxmss_pubkey_from_sig, shrincs_sf_leaf_select
 from caches import xmss_leaf_cache_gen, xmss_node_from_cache, xmss_sign_from_cache
 from caches import uxmss_cache_gen, uxmss_auth_path, fxmss_sign_from_auth_path
-from caches import bds_state_init, bds_auth_path, bds_state_update
+from caches import bds_state_init, bds_auth_path, bds_state_update, bds_state_sync
 
 
 def find_metadata(annotation, metadata_type):
@@ -165,16 +165,17 @@ def test_bds_recovery():
 
   # The restored backup is behind the state counter, so it is refused until it is brought forward, one update per missing position.
   assert rejects(bds_auth_path, backup, leaf_index)
-  for _ in range(state_ctr):
-    bds_state_update(backup, sk_seed, pk_seed, tree_depth)
+  assert bds_state_sync(backup, leaf_index, sk_seed, pk_seed, tree_depth)
   assert backup == bds_state
   auth_path = bds_auth_path(backup, leaf_index)
   sig = fxmss_sign_from_auth_path(digest, sk_seed, leaf_index, leaf_height, pk_seed, True, tree_depth, auth_path)
   assert fxmss_pubkey_from_sig(leaf_index, leaf_height, sig, digest, pk_seed) == sf_root
 
-  # A state ahead of the state counter means the counter went backwards: it is refused as well.
+  # A state ahead of the state counter means the counter went backwards: it is refused as well, and left untouched.
   previous_leaf_index, _ = shrincs_sf_leaf_select(sf_structure, state_ctr - 1)
   assert rejects(bds_auth_path, bds_state, previous_leaf_index)
+  assert not bds_state_sync(bds_state, previous_leaf_index, sk_seed, pk_seed, tree_depth)
+  assert bds_state == backup
 
   # A corrupted state yields an invalid signature, which self-verification catches.
   corrupted = deepcopy(bds_state)
@@ -187,6 +188,37 @@ def test_bds_recovery():
   assert sig_corrupted[:-16 * tree_depth] == sig_naive[:-16 * tree_depth]
   print('verified BDS state recovery')
 
+def test_bds_power_loss():
+  for (tree_depth, bds_k) in ((6, 2), (8, 4)):
+    sf_structure = bytes([FXMSS_SHAPE_BALANCED, tree_depth])
+    seed = randbytes(48)
+    sk_seed, pk_seed = seed[0:16], seed[32:48]
+    sf_root = fxmss_node(sk_seed, 0, FXMSS_HEIGHT, pk_seed, True, tree_depth, bytearray(22))
+
+    # The state kept in persistent storage, and the state of a signer that never loses power.
+    stored_state = bds_state_init(sk_seed, pk_seed, tree_depth, bds_k)
+    uninterrupted_state = deepcopy(stored_state)
+
+    # Power is lost after about half of the signatures, and after twelve signatures in a row in the middle
+    # of the budget, each time after the incremented state counter is persisted but before the updated state is.
+    burst = range(2**tree_depth // 2, 2**tree_depth // 2 + 12)
+    for state_ctr in range(2**tree_depth):
+      leaf_index, leaf_height = shrincs_sf_leaf_select(sf_structure, state_ctr)
+      bds_state = deepcopy(stored_state)
+      assert bds_state_sync(bds_state, leaf_index, sk_seed, pk_seed, tree_depth)
+      assert bds_state == uninterrupted_state
+
+      digest = randbytes(32)
+      auth_path = bds_auth_path(bds_state, leaf_index)
+      sig = fxmss_sign_from_auth_path(digest, sk_seed, leaf_index, leaf_height, pk_seed, True, tree_depth, auth_path)
+      assert fxmss_pubkey_from_sig(leaf_index, leaf_height, sig, digest, pk_seed) == sf_root
+
+      bds_state_update(bds_state, sk_seed, pk_seed, tree_depth)
+      bds_state_update(uninterrupted_state, sk_seed, pk_seed, tree_depth)
+      if state_ctr not in burst and getrandbits(1):
+        stored_state = bds_state
+  print('verified BDS state recovery after power loss')
+
 if __name__ == "__main__":
   test_annotations()
   test_shrincs()
@@ -194,3 +226,4 @@ if __name__ == "__main__":
   test_uxmss_cache()
   test_bds()
   test_bds_recovery()
+  test_bds_power_loss()
