@@ -81,6 +81,7 @@ SPHX_XMSS_HEIGHT   = 9
 SPHX_FORS_HEIGHT   = 13
 SPHX_FORS_COUNT    = 10
 FXMSS_HEIGHT       = 255
+BXMSS_MAX_DEPTH    = 64
 
 # Informational
 STATELESS_SIGNATURE_BUDGET = 2**40
@@ -1580,15 +1581,13 @@ def shrincs_keygen(
 
   - Inputs:
     - `seed`: a 48-byte random seed. Must be sampled from a CSRNG.
-    - `sf_structure`: a 2-byte identifier describing the FXMSS tree structure: a shape byte, which
-      must be one of the `FXMSS_SHAPE_*` values, followed by a depth byte. See the recommended
-      depths for each shape in [Tree Shapes](#tree-shapes).
-  - Outputs:
-    - an 82-byte SHRINCS secret key.
-    - a 48-byte SHRINCS public key.
-    - or `Err(InvalidFxmssStructure())`, in place of both.
+    - `sf_structure`: a 2-byte FXMSS structure, with a shape byte followed by a depth byte.
+      See [Tree Shapes](#tree-shapes) for the supported shapes and depths.
+  - Output:
+    - a pair consisting of an 82-byte SHRINCS secret key and a 48-byte SHRINCS public key,
+      or `Err(InvalidFxmssStructure())`.
 
-  This function is used only during key generation.
+  This function returns `Err(InvalidFxmssStructure())` for an unknown shape or a balanced depth above `BXMSS_MAX_DEPTH`.
 
   > [!WARNING]
   > The `sf_structure` argument, consisting of a shape byte followed by a depth byte `d`, must come
@@ -1601,12 +1600,15 @@ def shrincs_keygen(
   if tree_shape != FXMSS_SHAPE_UNBALANCED and tree_shape != FXMSS_SHAPE_BALANCED:
     return Err(InvalidFxmssStructure())
 
+  tree_balanced = tree_shape == FXMSS_SHAPE_BALANCED
+  if tree_balanced and tree_depth > BXMSS_MAX_DEPTH:
+    return Err(InvalidFxmssStructure())
+
   sk_seed = seed[0:16]
   sk_prf  = seed[16:32]
   pk_seed = seed[32:48]
 
   sl_root = xmss_node(sk_seed, 0, SPHX_XMSS_HEIGHT, pk_seed, SPHX_LAYER_COUNT - 1, 0)
-  tree_balanced = tree_shape == FXMSS_SHAPE_BALANCED
   sf_root = fxmss_node(sk_seed, 0, FXMSS_HEIGHT, pk_seed, tree_balanced, tree_depth)
 
   shrincs_seckey = sk_seed + sk_prf + pk_seed + sl_root + sf_structure + sf_root
