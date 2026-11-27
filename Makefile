@@ -2,12 +2,17 @@ PYTHON       ?= python3
 MYPY         ?= mypy
 MYPY_TARGETS ?= impl tests
 
-.PHONY: all test fuzz lint template vectors clean
+.PHONY: all test unit integration fuzz lint template vectors clean
 
 all: test lint template vectors
 
-test:
-	PYTHON=$(PYTHON) ./run_tests.sh
+test: unit integration fuzz
+
+unit:
+	PYTHON=$(PYTHON) ./run_tests.sh unit
+
+integration:
+	PYTHON=$(PYTHON) ./run_tests.sh integration
 
 fuzz:
 	PYTHON=$(PYTHON) ./run_tests.sh fuzz
