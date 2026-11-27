@@ -100,6 +100,13 @@ class FuzzVerifyTest(unittest.TestCase):
     for sig in (self.sf_sig, self.sl_sig):
       self.assertFalse(shrincs.shrincs_verify(MESSAGE, sig, b"", blob))
 
+  # Flipping one bit of the genuine public key must reject both signature kinds.
+  @fuzz(cases=20)
+  def test_flipped_bit_in_pubkey_never_verifies(self, rng, _):
+    candidate = flip_byte(self.pk, rng.randrange(len(self.pk)))
+    for sig in (self.sf_sig, self.sl_sig):
+      self.assertFalse(shrincs.shrincs_verify(MESSAGE, sig, b"", candidate))
+
   # Flipping one bit of a genuine signature (either path) at a random offset
   # must never verify.
   @fuzz(cases=20)
