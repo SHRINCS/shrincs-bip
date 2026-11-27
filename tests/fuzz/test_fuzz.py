@@ -55,15 +55,20 @@ class FuzzKeygenTest(unittest.TestCase):
 
 
 class FuzzVerifyTest(unittest.TestCase):
+  pk: bytes
+  sf_sig: bytes
+  sl_sig: bytes
+
   @classmethod
   def setUpClass(cls):
     keypair = shrincs.shrincs_keygen(b"\xf0" * 48, bytes([shrincs.FXMSS_SHAPE_UNBALANCED, 3]))
     assert not isinstance(keypair, shrincs.Err), keypair
-    sk, cls.pk = keypair
+    sk, pk = keypair
     stateful_signature = shrincs.shrincs_sign(MESSAGE, b"", sk, 0, None)
     stateless_signature = shrincs.shrincs_sign(MESSAGE, b"", sk, None, None)
     assert not isinstance(stateful_signature, shrincs.Err), stateful_signature
     assert not isinstance(stateless_signature, shrincs.Err), stateless_signature
+    cls.pk = pk
     cls.sf_sig = stateful_signature
     cls.sl_sig = stateless_signature
 
@@ -143,6 +148,8 @@ class FuzzVerifyTest(unittest.TestCase):
 
 
 class FuzzSignTest(unittest.TestCase):
+  keys: list[tuple[bytes, bytes, int]]
+
   @classmethod
   def setUpClass(cls):
     unbalanced_keypair = shrincs.shrincs_keygen(b"\xf1" * 48, bytes([shrincs.FXMSS_SHAPE_UNBALANCED, 3]))
