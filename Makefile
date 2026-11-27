@@ -13,7 +13,7 @@ fuzz:
 	PYTHON=$(PYTHON) ./run_tests.sh fuzz
 
 lint:
-	$(MYPY) $(MYPY_TARGETS)
+	$(MYPY) $(MYPY_TARGETS) --check-untyped-defs
 
 template:
 	$(PYTHON) ./pydoc_insert.py
