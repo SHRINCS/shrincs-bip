@@ -2893,7 +2893,8 @@ This function is used only during key generation.
 def shrincs_keygen(
     seed: Bytes[48], sf_structure: Bytes[2]
 ) -> Result[tuple[Bytes[82], Bytes[48]], InvalidFxmssStructure]:
-  if sf_structure[0] != FXMSS_SHAPE_UNBALANCED and sf_structure[0] != FXMSS_SHAPE_BALANCED:
+  tree_shape, tree_depth = sf_structure
+  if tree_shape != FXMSS_SHAPE_UNBALANCED and tree_shape != FXMSS_SHAPE_BALANCED:
     return Err(InvalidFxmssStructure())
 
   sk_seed = seed[0:16]
@@ -2901,10 +2902,8 @@ def shrincs_keygen(
   pk_seed = seed[32:48]
 
   sl_root = xmss_node(sk_seed, 0, SPHX_XMSS_HEIGHT, pk_seed, SPHX_LAYER_COUNT - 1, 0)
-  tree_balanced = sf_structure[0] == FXMSS_SHAPE_BALANCED
-  sf_root = fxmss_node(
-    sk_seed, 0, FXMSS_HEIGHT, pk_seed, tree_balanced, sf_structure[1]
-  )
+  tree_balanced = tree_shape == FXMSS_SHAPE_BALANCED
+  sf_root = fxmss_node(sk_seed, 0, FXMSS_HEIGHT, pk_seed, tree_balanced, tree_depth)
 
   shrincs_seckey = sk_seed + sk_prf + pk_seed + sl_root + sf_structure + sf_root
   shrincs_pubkey = pk_seed + sl_root + sf_root
