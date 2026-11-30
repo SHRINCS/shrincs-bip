@@ -35,16 +35,16 @@ It is possible to combine multiple unsafe state storage media into a cohesive re
 
 ### Store-then-Sign
 
-If the next counter is within the wallet's supported counter range, the wallet must commit it to durable storage *before* invoking SHRINCS' stateful signing code. If incrementing the last usable counter would exceed that range, the wallet must commit a record of exhaustion before signing with that counter. Subsequent calls pass `None` to sign statelessly.
+Wallets must update state and ensure the change is committed into durable storage *before* invoking SHRINCS' cryptographic signing code.
 
-If the signer creates the signature *before* incrementing the state counter, even if the signer doesn't release the signature outright the signature could still be leaked locally through side-channels or shared memory access.
+If the signer creates the signature *before* committing the state update, even if the signer doesn't release the signature outright the signature could still be leaked locally through side-channels or shared memory access.
 
-On the other hand, if the state counter is incremented before the secret key is used, this makes state reuse far less likely even if side channels are considered.
+On the other hand, if the state update is committed before the secret key is used, this makes state reuse far less likely even if side channels are considered.
 
 Of course, fault injection attacks on the state storage medium must still be mitigated.
-The signer must never create a signature until it is confident the state counter storage cannot be rolled back.
+The signer must never create a signature until it is confident the state storage cannot be rolled back.
 
-If using multiple storage media (see [Redundancy](#redundancy)) then the counter must be fully committed into all available storage media before the signature is issued.
+If using multiple storage media (see [Redundancy](#redundancy)) then the wallet must commit the state update to all available storage media before creating the signature.
 
 ### Offloading
 
