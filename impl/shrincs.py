@@ -9,7 +9,7 @@
 
 import hashlib
 from dataclasses import dataclass
-from typing import Annotated, Optional, Union
+from typing import Annotated, Generic, Optional, TypeVar, Union
 
 #  Helper functions
 
@@ -184,6 +184,30 @@ UInt8  = Annotated[int, UINT(8)]
 UInt16 = Annotated[int, UINT(16)]
 UInt32 = Annotated[int, UINT(32)]
 UInt64 = Annotated[int, UINT(64)]
+
+
+Success = TypeVar('Success')
+Failure = TypeVar('Failure', covariant=True)
+
+@dataclass(frozen=True)
+class Err(Generic[Failure]):
+  # The generated __replace__ creates a new Err,
+  # so it can accept the covariant payload.
+  error: Failure # type: ignore[misc]
+
+Result = Union[Success, Err[Failure]]
+
+@dataclass(frozen=True)
+class ShrincsError:
+  """Base class for SHRINCS error values."""
+
+@dataclass(frozen=True)
+class InvalidFxmssStructure(ShrincsError):
+  """The FXMSS structure specifies an unsupported tree shape."""
+
+@dataclass(frozen=True)
+class WotsCGrindExhausted(ShrincsError):
+  """No WOTS+C counter yielded the required sum."""
 
 
 #  Addresses
@@ -742,7 +766,7 @@ def wots_tw_pubkey_from_sig(
 
 def wots_c_grind_to_constant_sum(
     pk_seed: Bytes[16], message_digest: Bytes[32], node_height: UInt8, node_index: UInt64
-) -> Optional[tuple[UInt16, Array[UInt16, WOTS_C_CHAIN_COUNT]]]:
+) -> Result[tuple[UInt16, Array[UInt16, WOTS_C_CHAIN_COUNT]], WotsCGrindExhausted]:
   """
   The WOTS+C grinding function. Grinds up to `2**16` counters until one maps `message_digest` to a
   constant-sum index set, returning the lowest such counter and its index set.
@@ -755,7 +779,7 @@ def wots_c_grind_to_constant_sum(
   - Outputs:
     - the smallest valid grinding `counter`: a 16-bit unsigned integer.
     - the constant-sum set of hash chain indexes it yields: `WOTS_C_CHAIN_COUNT` `WOTS_C_CHAIN_BITS`-bit unsigned integers.
-    - or null, in place of both.
+    - or `Err(WotsCGrindExhausted())`, in place of both.
 
   This function is only used in the stateful path, and only by the signer.
   """
@@ -766,7 +790,7 @@ def wots_c_grind_to_constant_sum(
     if sum(indexes) == WOTS_C_CONSTANT_SUM:
       return (i, indexes)
 
-  return None # practically impossible
+  return Err(WotsCGrindExhausted()) # practically impossible
 
 def wots_c_map_digest(
     pk_seed: Bytes[16],
@@ -842,7 +866,7 @@ def wots_c_sign(
     node_index: UInt64,
     tree_balanced: bool,
     tree_depth: UInt8,
-) -> Optional[Bytes[2 + WOTS_C_CHAINS_SIZE]]:
+) -> Result[Bytes[2 + WOTS_C_CHAINS_SIZE], WotsCGrindExhausted]:
   """
   The WOTS+C signing function. Produces a WOTS+C signature on a 32-byte `message_digest`, with the
   leaf at `node_height` and `node_index` in the FXMSS tree.
@@ -857,13 +881,13 @@ def wots_c_sign(
       unbalanced (UXMSS) tree.
     - `tree_depth`: an 8-bit unsigned integer, the depth of the FXMSS tree.
   - Output:
-    - a `2 + WOTS_C_CHAINS_SIZE`-byte signature, or null.
+    - a `2 + WOTS_C_CHAINS_SIZE`-byte signature, or `Err(WotsCGrindExhausted())`.
 
   This function is only used in the stateful path, and only by the signer.
   """
   grinded = wots_c_grind_to_constant_sum(pk_seed, message_digest, node_height, node_index)
-  if grinded is None:
-    return None # practically impossible
+  if isinstance(grinded, Err):
+    return grinded # practically impossible
 
   counter, indexes = grinded
   signature = [b''] * WOTS_C_CHAIN_COUNT
@@ -1153,7 +1177,7 @@ def fxmss_sign(
     pk_seed: Bytes[16],
     tree_balanced: bool,
     tree_depth: UInt8,
-) -> Optional[Bytes[FXMSS_SIGNATURE_SIZE_MIN:FXMSS_SIGNATURE_SIZE_MAX]]:
+) -> Result[Bytes[FXMSS_SIGNATURE_SIZE_MIN:FXMSS_SIGNATURE_SIZE_MAX], WotsCGrindExhausted]:
   """
   The FXMSS signing function. Produces a deterministic WOTS+C signature at the leaf given by
   `leaf_index`/`leaf_height` and appends the Merkle authentication path to form an FXMSS signature.
@@ -1168,7 +1192,7 @@ def fxmss_sign(
       unbalanced (UXMSS) tree.
     - `tree_depth`: an 8-bit unsigned integer, the depth of the FXMSS tree.
   - Output:
-    - a `2 + 16 * (WOTS_C_CHAIN_COUNT + FXMSS_HEIGHT - leaf_height)`-byte signature, or null.
+    - a `2 + 16 * (WOTS_C_CHAIN_COUNT + FXMSS_HEIGHT - leaf_height)`-byte signature, or `Err(WotsCGrindExhausted())`.
 
   This function is only used in the stateful path, and only by the signer.
   """
@@ -1183,8 +1207,8 @@ def fxmss_sign(
   sig = wots_c_sign(
     message_digest, sk_seed, pk_seed, leaf_height, leaf_index, tree_balanced, tree_depth
   )
-  if sig is None:
-    return None # practically impossible
+  if isinstance(sig, Err):
+    return sig # practically impossible
 
   # Append the Merkle authentication path.
   for j in range(leaf_depth):
@@ -1547,7 +1571,9 @@ def slh_dsa_verify(
 
 #  SHRINCS algorithms
 
-def shrincs_keygen(seed: Bytes[48], sf_structure: Bytes[2]) -> tuple[Bytes[82], Bytes[48]]:
+def shrincs_keygen(
+    seed: Bytes[48], sf_structure: Bytes[2]
+) -> Result[tuple[Bytes[82], Bytes[48]], InvalidFxmssStructure]:
   """
   The SHRINCS key generation function. Computes the secret and public keys from a 48-byte `seed`
   and the stateful tree `sf_structure`.
@@ -1560,6 +1586,7 @@ def shrincs_keygen(seed: Bytes[48], sf_structure: Bytes[2]) -> tuple[Bytes[82], 
   - Outputs:
     - an 82-byte SHRINCS secret key.
     - a 48-byte SHRINCS public key.
+    - or `Err(InvalidFxmssStructure())`, in place of both.
 
   This function is used only during key generation.
 
@@ -1570,17 +1597,17 @@ def shrincs_keygen(seed: Bytes[48], sf_structure: Bytes[2]) -> tuple[Bytes[82], 
   > of depth `d` requires `2**d` WOTS+C public-key generations, so implementations should reject a
   > depth they cannot afford to compute.
   """
-  assert sf_structure[0] == FXMSS_SHAPE_UNBALANCED or sf_structure[0] == FXMSS_SHAPE_BALANCED
+  tree_shape, tree_depth = sf_structure
+  if tree_shape != FXMSS_SHAPE_UNBALANCED and tree_shape != FXMSS_SHAPE_BALANCED:
+    return Err(InvalidFxmssStructure())
 
   sk_seed = seed[0:16]
   sk_prf  = seed[16:32]
   pk_seed = seed[32:48]
 
   sl_root = xmss_node(sk_seed, 0, SPHX_XMSS_HEIGHT, pk_seed, SPHX_LAYER_COUNT - 1, 0)
-  tree_balanced = sf_structure[0] == FXMSS_SHAPE_BALANCED
-  sf_root = fxmss_node(
-    sk_seed, 0, FXMSS_HEIGHT, pk_seed, tree_balanced, sf_structure[1]
-  )
+  tree_balanced = tree_shape == FXMSS_SHAPE_BALANCED
+  sf_root = fxmss_node(sk_seed, 0, FXMSS_HEIGHT, pk_seed, tree_balanced, tree_depth)
 
   shrincs_seckey = sk_seed + sk_prf + pk_seed + sl_root + sf_structure + sf_root
   shrincs_pubkey = pk_seed + sl_root + sf_root
@@ -1648,8 +1675,11 @@ def shrincs_sign(
     shrincs_seckey: Bytes[82],
     state_ctr: Optional[UInt64],
     opt_rand: Optional[Bytes[16]],
-) -> Optional[Union[Bytes[SHRINCS_SL_SIGNATURE_SIZE],
-                    Bytes[SHRINCS_SF_SIGNATURE_SIZE_MIN:SHRINCS_SF_SIGNATURE_SIZE_MAX]]]:
+) -> Result[
+    Union[Bytes[SHRINCS_SL_SIGNATURE_SIZE],
+          Bytes[SHRINCS_SF_SIGNATURE_SIZE_MIN:SHRINCS_SF_SIGNATURE_SIZE_MAX]],
+    Union[InvalidFxmssStructure, WotsCGrindExhausted],
+]:
   """
   The SHRINCS signing function. Signs `message` and `ctx` with the serialized secret key `shrincs_seckey`:
   uses the stateful FXMSS path when `state_ctr` is valid for the key's tree structure, otherwise
@@ -1666,7 +1696,7 @@ def shrincs_sign(
   - Output:
     - a `SHRINCS_SL_SIGNATURE_SIZE`-byte stateless signature, or a stateful signature of at least
       `SHRINCS_SF_SIGNATURE_SIZE_MIN` bytes and at most `SHRINCS_SF_SIGNATURE_SIZE_MAX` bytes,
-      or null.
+      or `Err(InvalidFxmssStructure())` or `Err(WotsCGrindExhausted())`.
 
   This function is used only by the signer.
 
@@ -1691,6 +1721,9 @@ def shrincs_sign(
   sf_root      = shrincs_seckey[66:82]
 
   tree_shape, tree_depth = sf_structure
+  if tree_shape != FXMSS_SHAPE_UNBALANCED and tree_shape != FXMSS_SHAPE_BALANCED:
+    return Err(InvalidFxmssStructure())
+
   tree_balanced = tree_shape == FXMSS_SHAPE_BALANCED
 
   leaf_position = shrincs_sf_leaf_select(sf_structure, state_ctr)
@@ -1716,8 +1749,8 @@ def shrincs_sign(
   fxmss_signature = fxmss_sign(
     message_digest, sk_seed, leaf_index, leaf_height, pk_seed, tree_balanced, tree_depth
   )
-  if fxmss_signature is None:
-    return None # practically impossible
+  if isinstance(fxmss_signature, Err):
+    return fxmss_signature # practically impossible
 
   # Encode the leaf index with a byte size proportional to its maximum = 2**min(64, leaf_depth)
   leaf_depth = FXMSS_HEIGHT - leaf_height
