@@ -1216,13 +1216,7 @@ def fxmss_sign(
 
   # Append the Merkle authentication path.
   for level in range(leaf_depth):
-    # At the index width or beyond, the ancestor is the leftmost node.
-    if level < FXMSS_INDEX_BITS:
-      ancestor_index = leaf_index >> level
-    else:
-      ancestor_index = 0
-
-    sibling_index = ancestor_index ^ 1
+    sibling_index = (leaf_index >> level) ^ 1
     sibling_height = leaf_height + level
     sig += fxmss_node(
       sk_seed, sibling_index, sibling_height, pk_seed, tree_balanced, tree_depth
@@ -1272,12 +1266,7 @@ def fxmss_pubkey_from_sig(
     return None
 
   for level in range(leaf_depth):
-    # At the index width or beyond, the ancestor is the leftmost node.
-    if level < FXMSS_INDEX_BITS:
-      ancestor_index = leaf_index >> level
-    else:
-      ancestor_index = 0
-
+    ancestor_index = leaf_index >> level
     parent = FxmssTree(leaf_height + level + 1, ancestor_index >> 1)
     sibling = xmss_auth[level*16 : (level+1)*16]
 
