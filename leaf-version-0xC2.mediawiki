@@ -18,13 +18,13 @@
 
 ===Abstract===
 
-This BIP defines Tapscript CHECKSIG Multiplexer (CHECKSIGMUX) with leaf version 0xc2, a dialect of Tapscript that enables scripts to verify signatures from an extensible collection of digital signature schemes by redefining Tapscript's signature verification opcodes (sigops). Public keys are prefixed in scripts with a one-byte scheme flag that identifies the corresponding signature scheme and the verification algorithm to use for signature operations involving that key. Signature verification against a public key prefixed by a reserved flag byte succeeds unconditionally, providing an upgrade path for other digital signature schemes in the future. Requirements are specified for future BIPs defining new candidate schemes. Importantly, Tapscript CHECKSIGMUX also modifies resource limits relative to Tapscript leaf version 0xc0, such as the maximum stack element size and the sigops budget accounting mechanism. A discussion of relevant trade-offs and justifications for these design choices is provided.
+This BIP defines Tapscript CHECKSIG Multiplexer (CHECKSIGMUX) with leaf version 0xc2, a dialect of Tapscript that enables scripts to verify signatures from an extensible collection of digital signature schemes by redefining Tapscript's signature verification opcodes (sigops). Public keys are prefixed in scripts with a one-byte scheme flag that identifies the signature scheme and the verification algorithm to use for signature operations involving that key. Signature verification against a public key prefixed by a reserved flag byte succeeds unconditionally, providing an upgrade path for other digital signature schemes in the future. Requirements are specified for future BIPs defining new candidate schemes. Importantly, Tapscript CHECKSIGMUX also modifies resource limits relative to Tapscript leaf version 0xc0, such as the maximum stack element size and the sigops budget accounting mechanism. A discussion of relevant trade-offs and justifications for these design choices is provided.
 
 ==Motivation==
 
 Bitcoin's digital signatures currently rely on the computational hardness of the elliptic curve discrete logarithm problem (ECDLP) in the group of points on the secp256k1 elliptic curve. Threats to the soundness of this assumption would necessitate adding new signature schemes, but today this is a very hard problem.
 
-Bitcoin signature verification is currently bound to digital signature schemes that depend on this problem remaining hard. For example, Taproot ([https://github.com/bitcoin/bips/blob/master/bip-0341.mediawiki BIP341]) key-path spends and script-path spends using Tapscript leaf version 0xc0 rules ([https://github.com/bitcoin/bips/blob/master/bip-0342.mediawiki BIP 342]), verify all signatures using the Schnorr signature verification algorithm ([https://github.com/bitcoin/bips/blob/master/bip-0340.mediawiki BIP 340]). Legacy and SegWit v0 Bitcoin signature verifications are bound to ECDSA on secp256k1. This coupling has meant that introducing new digital signature schemes to Bitcoin has required a combination of new output types, new SegWit versions, and/or ad-hoc opcode redefinition. A more flexible architecture that decouples verification from any single scheme would make it easier to adopt new primitives in the future — whether for post-quantum security, efficiency, or other desirable properties — without proliferating special‑purpose script versions.
+Bitcoin signature verification is currently bound to digital signature schemes that depend on ECDLP remaining a hard problem. For example, Taproot ([https://github.com/bitcoin/bips/blob/master/bip-0341.mediawiki BIP341]) key-path spends and script-path spends using Tapscript leaf version 0xc0 rules ([https://github.com/bitcoin/bips/blob/master/bip-0342.mediawiki BIP 342]), verify all signatures using the Schnorr signature verification algorithm ([https://github.com/bitcoin/bips/blob/master/bip-0340.mediawiki BIP 340]). Legacy and SegWit v0 Bitcoin signature verifications are bound to ECDSA on secp256k1. This coupling has meant that introducing new digital signature schemes to Bitcoin has required a combination of new output types, new SegWit versions, and/or ad-hoc opcode redefinition. A more flexible architecture that decouples verification from any single scheme would make it easier to adopt new primitives in the future — whether for post-quantum security, efficiency, or other desirable properties — without proliferating special‑purpose script versions.
 
 Leaf version 0xc2 decouples the operation of signature verification from any particular digital signature scheme. Scripts commit to public keys that declare their scheme via a flag byte. The script interpreter uses this flag byte to determine the correct signature verification algorithm to apply to a given signature. The digital signature scheme for each flag byte is defined in a separate BIP, allowing the signature ecosystem to evolve without requiring changes to script system semantics.
 
@@ -182,11 +182,9 @@ An alternative approach would be to redefine separate <code>OP_SUCCESSx</code> o
 
 ===Why is the Scheme Flag Part of the Public Key?===
 
-The scheme flag is prepended to the public key rather than to the signature. This ensures the signature scheme is committed to in the tapscript. An attacker who observes a transaction cannot substitute a different scheme and so choose their signature verification function — doing so would require modifying the committed public key in the script.
+The scheme flag is prepended to the public key rather than to the signature. This ensures the signature scheme is committed to in the tapscript. An attacker who observes a transaction cannot substitute a different scheme and so choose their signature verification function — doing so would require modifying the committed public key in the script. If the flag were part of the signature, an attacker could control which verification algorithm is used. This would allow theft by specifying a reserved (auto-success) algorithm flag.
 
-If the flag were part of the signature, an attacker could control which verification algorithm is used. This would allow theft by specifying a reserved (auto-success) algorithm flag.
-
-The security argument is straightforward: To modify the signature scheme, you must be able to modify the public key that a user commits coins to. If you can modify the public key that a user commits coins to, you can already forge signatures and steal coins.
+The security argument is straightforward: To modify the signature scheme used to verify the sugnature, you must be able to modify the public key that a user commits coins to. If you can modify the public key that a user commits coins to, you can substitute the users' public key(s) with your own and spend the output.
 
 ===Why Raise the Limit on Maximum Stack Element Size?===
 
@@ -273,7 +271,7 @@ Upgraded nodes enforce the rules of this BIP. Non-upgraded nodes treat leaf vers
 
 ==Acknowledgments==
 
-Mike Casey
+Thanks to deadmanoz and Mike Casey who reviewed the BIP.
 
 ==Footnotes==
 
