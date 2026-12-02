@@ -220,13 +220,27 @@ class StatefulParameterSet:
   def bds_sign_compressions(self, depth: int, bds_k: int) -> int:
     """
     Average SHA256 compressions to sign with BXMSS at `depth` using BDS traversal:
-    signing with one WOTS+C leaf, plus `(depth - bds_k)/2 + 1` leaf computations
-    and `3*(depth - bds_k - 1)/2 + 1` calls to H per state update.
+    signing with one WOTS+C leaf, plus one state update, averaged over the
+    `2**depth` signatures of the key.
+
+    A single update computes at most `(depth - bds_k)/2 + 1` leaves and
+    `3*(depth - bds_k - 1)/2 + 1` calls to H, and the average update fewer.
     """
-    return (
+    # After every even counter the signing leaf is regenerated as a path node,
+    # and after every odd counter but the last, a left node is combined with H.
+    leaves = 2**(depth - 1)
+    hashes = 2**(depth - 1) - 1
+
+    # The treehash instance of layer j builds every right node of that layer
+    # from index 5 onward, each from 2**j leaves with 2**j - 1 calls to H.
+    for j in range(depth - bds_k):
+      right_nodes = 2**(depth - j - 1) - 2
+      leaves += right_nodes * 2**j
+      hashes += right_nodes * (2**j - 1)
+
+    return round(
       + self.leaf_sign_compressions()
-      + ((depth - bds_k) // 2 + 1) * self.wots_keygen_cost()
-      + (3 * max(0, depth - bds_k - 1)) // 2 + 1
+      + (leaves * self.wots_keygen_cost() + hashes) / 2**depth
     )
 
   def wots_checksum_chains_hypothetical(self) -> int:

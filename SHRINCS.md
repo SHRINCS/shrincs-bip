@@ -181,8 +181,8 @@ With those caches in place, signing costs become:
 |-|-|-|-|
 | Stateless | [Stateless Cache](docs/CACHE_MANAGEMENT.md#the-stateless-cache) | <!-- CONST START SL_LEAF_CACHE_SIZE -->8192<!-- CONST END SL_LEAF_CACHE_SIZE --> bytes | <!-- CONST START STATELESS_SIGN_CACHED_COMPRESSIONS_AVG -->1415959<!-- CONST END STATELESS_SIGN_CACHED_COMPRESSIONS_AVG --> |
 | Stateful (UXMSS; depth 255) | [UXMSS Cache](docs/CACHE_MANAGEMENT.md#the-uxmss-cache) | <!-- CONST START UXMSS_255_CACHE_SIZE -->4096<!-- CONST END UXMSS_255_CACHE_SIZE --> bytes | <!-- CONST START UXMSS_255_SIGN_CACHED_COMPRESSIONS_AVG -->471<!-- CONST END UXMSS_255_SIGN_CACHED_COMPRESSIONS_AVG --> |
-| Stateful (BXMSS; depth 10) | [BXMSS Cache](docs/CACHE_MANAGEMENT.md#the-bxmss-cache); `bds_k = 2` | <!-- CONST START BXMSS_10_BDS_STATE_SIZE -->496<!-- CONST END BXMSS_10_BDS_STATE_SIZE --> bytes | <!-- CONST START BXMSS_10_BDS_SIGN_COMPRESSIONS_AVG -->2961<!-- CONST END BXMSS_10_BDS_SIGN_COMPRESSIONS_AVG --> |
-| Stateful (BXMSS; depth 20) | [BXMSS Cache](docs/CACHE_MANAGEMENT.md#the-bxmss-cache); `bds_k = 2` | <!-- CONST START BXMSS_20_BDS_STATE_SIZE -->1056<!-- CONST END BXMSS_20_BDS_STATE_SIZE --> bytes | <!-- CONST START BXMSS_20_BDS_SIGN_COMPRESSIONS_AVG -->5581<!-- CONST END BXMSS_20_BDS_SIGN_COMPRESSIONS_AVG --> |
+| Stateful (BXMSS; depth 10) | [BXMSS Cache](docs/CACHE_MANAGEMENT.md#the-bxmss-cache); `bds_k = 2` | <!-- CONST START BXMSS_10_BDS_STATE_SIZE -->496<!-- CONST END BXMSS_10_BDS_STATE_SIZE --> bytes | <!-- CONST START BXMSS_10_BDS_SIGN_COMPRESSIONS_AVG -->2433<!-- CONST END BXMSS_10_BDS_SIGN_COMPRESSIONS_AVG --> |
+| Stateful (BXMSS; depth 20) | [BXMSS Cache](docs/CACHE_MANAGEMENT.md#the-bxmss-cache); `bds_k = 2` | <!-- CONST START BXMSS_20_BDS_STATE_SIZE -->1056<!-- CONST END BXMSS_20_BDS_STATE_SIZE --> bytes | <!-- CONST START BXMSS_20_BDS_SIGN_COMPRESSIONS_AVG -->5042<!-- CONST END BXMSS_20_BDS_SIGN_COMPRESSIONS_AVG --> |
 
 
 ## Rationale
@@ -2869,12 +2869,12 @@ If correct state is not available for any reason, such as when restoring from a 
 
 #### On Managing Caches
 
-Most of the computational cost of SHRINCS signing includes regenerating Merkle nodes and WOTS public keys, which do not change for the same key pair. A signer may keep a _cache_ of these values, computed during key generation and/or prior signing operations. The signer can reuse the cache for the next signature instead of recomputing values from scratch. Caching is a signer-only optimization: it has no effect on the signatures or the verification procedure.
+Most of the computational cost of SHRINCS signing goes into regenerating Merkle nodes and WOTS public keys, which do not change for the same key pair. A signer may keep a _cache_ of these values, computed during key generation and/or prior signing operations. The signer can reuse the cache for the next signature instead of recomputing values from scratch. Caching is a signer-only optimization: it has no effect on the signatures or the verification procedure.
 
 We specify three cache constructions:
-- A [**Stateless Cache**](docs/CACHE_MANAGEMENT.md#the-stateless-cache), which stores the WOTS-TW leaves of the top-layer XMSS tree in the variant of SLH-DSA.
+- A [**Stateless Cache**](docs/CACHE_MANAGEMENT.md#the-stateless-cache), which stores the WOTS-TW leaves of the top-layer XMSS tree in the stateless component.
 - A [**UXMSS Cache**](docs/CACHE_MANAGEMENT.md#the-uxmss-cache), which stores the WOTS+C public keys on every layer of a UXMSS tree.
-- The [**BXMSS Cache**](docs/CACHE_MANAGEMENT.md#the-bxmss-cache) with the usage of BDS tree traversal algorithm[^bds], which schedules the computation of upcoming authentication path nodes across signatures, so each following signature requires regenerating only a fraction of the tree.
+- A [**BXMSS Cache**](docs/CACHE_MANAGEMENT.md#the-bxmss-cache), which uses the BDS tree traversal algorithm[^bds] and schedules the computation of upcoming authentication path nodes across signatures, so each following signature requires regenerating only a fraction of the tree.
 
 Unlike the state counter, a cache is not critical for security, as long as it never determines the signing leaf.
 Signers MUST select the stateful signing leaf only from the state counter and the tree structure, with [`shrincs_sf_leaf_select`](#shrincs_sf_leaf_select), and MUST NOT select it, or set or restore the state counter, from any value held in a cache. Under this rule, a stale, corrupted, or even adversarially modified cache cannot cause WOTS+C key reuse, and the worst outcome is an invalid signature. Signers SHOULD verify every signature produced with a cache before releasing it. If verification fails, the signer SHOULD discard the cache and produce the signature for the same `message` and `ctx` without it. This does not reuse the WOTS+C leaf: neither the leaf nor its WOTS+C signature depends on the cache, so only the authentication path changes.

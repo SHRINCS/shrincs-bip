@@ -1,13 +1,13 @@
 # Cache Management for SHRINCS Signers
 
-This document specifies three optional cache constructions for components of the SHRINCS signature. Caching is only a signer-side technique to speed-up the signature generation, it doesn't affect the verification functions.
+This document specifies three optional cache constructions for components of the SHRINCS signature. Caching is only a signer-side technique to speed up signature generation; it doesn't affect the verification functions.
 
 | Signature Type | Cache | Cache Size | Average Signing Cost in SHA256 Compressions |
 |-|-|-|-|
 | Stateless | [Stateless Cache](#the-stateless-cache) | <!-- CONST START SL_LEAF_CACHE_SIZE -->8192<!-- CONST END SL_LEAF_CACHE_SIZE --> bytes | <!-- CONST START STATELESS_SIGN_CACHED_COMPRESSIONS_AVG -->1415959<!-- CONST END STATELESS_SIGN_CACHED_COMPRESSIONS_AVG --> |
 | Stateful (UXMSS; depth 255) | [UXMSS Cache](#the-uxmss-cache) | <!-- CONST START UXMSS_255_CACHE_SIZE -->4096<!-- CONST END UXMSS_255_CACHE_SIZE --> bytes | <!-- CONST START UXMSS_255_SIGN_CACHED_COMPRESSIONS_AVG -->471<!-- CONST END UXMSS_255_SIGN_CACHED_COMPRESSIONS_AVG --> |
-| Stateful (BXMSS; depth 10) | [BXMSS Cache](#the-bxmss-cache); `bds_k = 2` | <!-- CONST START BXMSS_10_BDS_STATE_SIZE -->496<!-- CONST END BXMSS_10_BDS_STATE_SIZE --> bytes | <!-- CONST START BXMSS_10_BDS_SIGN_COMPRESSIONS_AVG -->2961<!-- CONST END BXMSS_10_BDS_SIGN_COMPRESSIONS_AVG --> |
-| Stateful (BXMSS; depth 20) | [BXMSS Cache](#the-bxmss-cache); `bds_k = 2` | <!-- CONST START BXMSS_20_BDS_STATE_SIZE -->1056<!-- CONST END BXMSS_20_BDS_STATE_SIZE --> bytes | <!-- CONST START BXMSS_20_BDS_SIGN_COMPRESSIONS_AVG -->5581<!-- CONST END BXMSS_20_BDS_SIGN_COMPRESSIONS_AVG --> |
+| Stateful (BXMSS; depth 10) | [BXMSS Cache](#the-bxmss-cache); `bds_k = 2` | <!-- CONST START BXMSS_10_BDS_STATE_SIZE -->496<!-- CONST END BXMSS_10_BDS_STATE_SIZE --> bytes | <!-- CONST START BXMSS_10_BDS_SIGN_COMPRESSIONS_AVG -->2433<!-- CONST END BXMSS_10_BDS_SIGN_COMPRESSIONS_AVG --> |
+| Stateful (BXMSS; depth 20) | [BXMSS Cache](#the-bxmss-cache); `bds_k = 2` | <!-- CONST START BXMSS_20_BDS_STATE_SIZE -->1056<!-- CONST END BXMSS_20_BDS_STATE_SIZE --> bytes | <!-- CONST START BXMSS_20_BDS_SIGN_COMPRESSIONS_AVG -->5042<!-- CONST END BXMSS_20_BDS_SIGN_COMPRESSIONS_AVG --> |
 
 The pseudocode below is generated from the reference implementation by [`pydoc_insert.py`](../pydoc_insert.py), like the specification itself, so code and documentation cannot drift apart.
 
@@ -139,7 +139,7 @@ A UXMSS tree of depth `d` requires calculating `2*d + 1` nodes in total: one WOT
 
 The UXMSS cache stores the `d + 1` leaf public keys: <!-- CONST START UXMSS_255_CACHE_SIZE -->4096<!-- CONST END UXMSS_255_CACHE_SIZE --> bytes at the recommended maximum depth `d = FXMSS_HEIGHT`, or <!-- CONST START UXMSS_31_CACHE_SIZE -->512<!-- CONST END UXMSS_31_CACHE_SIZE --> bytes at depth 31. The cache is filled once by `uxmss_cache_gen`.
 
-To sign, `uxmss_auth_path` computes the authentication path from the cache and `fxmss_sign_from_auth_path` assembles the signature. At depth 255 this costs between <!-- CONST START UXMSS_SIGN_CACHED_COMPRESSIONS_MIN -->345<!-- CONST END UXMSS_SIGN_CACHED_COMPRESSIONS_MIN --> and <!-- CONST START UXMSS_255_SIGN_CACHED_COMPRESSIONS_MAX -->599<!-- CONST END UXMSS_255_SIGN_CACHED_COMPRESSIONS_MAX --> SHA256 compressions per signature (<!-- CONST START UXMSS_255_SIGN_CACHED_COMPRESSIONS_AVG -->471<!-- CONST END UXMSS_255_SIGN_CACHED_COMPRESSIONS_AVG --> on average) instead of <!-- CONST START UXMSS_255_SIGN_COMPRESSIONS_AVG -->133326<!-- CONST END UXMSS_255_SIGN_COMPRESSIONS_AVG --> - roughly <!-- CONST START UXMSS_255_SIGN_CACHED_SPEED_RATIO -->283<!-- CONST END UXMSS_255_SIGN_CACHED_SPEED_RATIO -->x faster.
+To sign, `uxmss_auth_path` computes the authentication path from the cache and `fxmss_sign_from_auth_path` assembles the signature. At depth 255 a signature costs about <!-- CONST START UXMSS_SIGN_CACHED_COMPRESSIONS_MIN -->345<!-- CONST END UXMSS_SIGN_CACHED_COMPRESSIONS_MIN --> SHA256 compressions at the two deepest leaves and about <!-- CONST START UXMSS_255_SIGN_CACHED_COMPRESSIONS_MAX -->599<!-- CONST END UXMSS_255_SIGN_CACHED_COMPRESSIONS_MAX --> at the first leaf (<!-- CONST START UXMSS_255_SIGN_CACHED_COMPRESSIONS_AVG -->471<!-- CONST END UXMSS_255_SIGN_CACHED_COMPRESSIONS_AVG --> on average over all leaves), instead of <!-- CONST START UXMSS_255_SIGN_COMPRESSIONS_AVG -->133326<!-- CONST END UXMSS_255_SIGN_COMPRESSIONS_AVG --> - roughly <!-- CONST START UXMSS_255_SIGN_CACHED_SPEED_RATIO -->283<!-- CONST END UXMSS_255_SIGN_CACHED_SPEED_RATIO -->x faster.
 
 ### `uxmss_cache_gen(...)`
 
@@ -284,19 +284,19 @@ Per signature, the signer then computes at most `(d - bds_k)/2 + 1` WOTS+C leave
 
 | Stateful Structure | `bds_k` | BDS State Size | Signing Cost with BDS (avg) | Naive Signing Cost (avg) |
 |-|-|-|-|-|
-| BXMSS; depth 5 | 3 | <!-- CONST START BXMSS_5_BDS_STATE_SIZE -->224<!-- CONST END BXMSS_5_BDS_STATE_SIZE --> bytes | <!-- CONST START BXMSS_5_BDS_SIGN_COMPRESSIONS_AVG -->1389<!-- CONST END BXMSS_5_BDS_SIGN_COMPRESSIONS_AVG --> | <!-- CONST START BXMSS_5_SIGN_COMPRESSIONS_AVG -->16522<!-- CONST END BXMSS_5_SIGN_COMPRESSIONS_AVG --> |
-| BXMSS; depth 8 | 2 | <!-- CONST START BXMSS_8_BDS_STATE_SIZE -->384<!-- CONST END BXMSS_8_BDS_STATE_SIZE --> bytes | <!-- CONST START BXMSS_8_BDS_SIGN_COMPRESSIONS_AVG -->2437<!-- CONST END BXMSS_8_BDS_SIGN_COMPRESSIONS_AVG --> | <!-- CONST START BXMSS_8_SIGN_COMPRESSIONS_AVG -->133447<!-- CONST END BXMSS_8_SIGN_COMPRESSIONS_AVG --> |
-| BXMSS; depth 10 | 2 | <!-- CONST START BXMSS_10_BDS_STATE_SIZE -->496<!-- CONST END BXMSS_10_BDS_STATE_SIZE --> bytes | <!-- CONST START BXMSS_10_BDS_SIGN_COMPRESSIONS_AVG -->2961<!-- CONST END BXMSS_10_BDS_SIGN_COMPRESSIONS_AVG --> | <!-- CONST START BXMSS_10_SIGN_COMPRESSIONS_AVG -->534341<!-- CONST END BXMSS_10_SIGN_COMPRESSIONS_AVG --> |
-| BXMSS; depth 12 | 2 | <!-- CONST START BXMSS_12_BDS_STATE_SIZE -->608<!-- CONST END BXMSS_12_BDS_STATE_SIZE --> bytes | <!-- CONST START BXMSS_12_BDS_SIGN_COMPRESSIONS_AVG -->3485<!-- CONST END BXMSS_12_BDS_SIGN_COMPRESSIONS_AVG --> | <!-- CONST START BXMSS_12_SIGN_COMPRESSIONS_AVG -->2137923<!-- CONST END BXMSS_12_SIGN_COMPRESSIONS_AVG --> |
-| BXMSS; depth 16 | 2 | <!-- CONST START BXMSS_16_BDS_STATE_SIZE -->832<!-- CONST END BXMSS_16_BDS_STATE_SIZE --> bytes | <!-- CONST START BXMSS_16_BDS_SIGN_COMPRESSIONS_AVG -->4533<!-- CONST END BXMSS_16_BDS_SIGN_COMPRESSIONS_AVG --> | <!-- CONST START BXMSS_16_SIGN_COMPRESSIONS_AVG -->34209599<!-- CONST END BXMSS_16_SIGN_COMPRESSIONS_AVG --> |
-| BXMSS; depth 20 | 2 | <!-- CONST START BXMSS_20_BDS_STATE_SIZE -->1056<!-- CONST END BXMSS_20_BDS_STATE_SIZE --> bytes | <!-- CONST START BXMSS_20_BDS_SIGN_COMPRESSIONS_AVG -->5581<!-- CONST END BXMSS_20_BDS_SIGN_COMPRESSIONS_AVG --> | <!-- CONST START BXMSS_20_SIGN_COMPRESSIONS_AVG -->547356475<!-- CONST END BXMSS_20_SIGN_COMPRESSIONS_AVG --> |
+| BXMSS; depth 5 | 3 | <!-- CONST START BXMSS_5_BDS_STATE_SIZE -->224<!-- CONST END BXMSS_5_BDS_STATE_SIZE --> bytes | <!-- CONST START BXMSS_5_BDS_SIGN_COMPRESSIONS_AVG -->1029<!-- CONST END BXMSS_5_BDS_SIGN_COMPRESSIONS_AVG --> | <!-- CONST START BXMSS_5_SIGN_COMPRESSIONS_AVG -->16522<!-- CONST END BXMSS_5_SIGN_COMPRESSIONS_AVG --> |
+| BXMSS; depth 8 | 2 | <!-- CONST START BXMSS_8_BDS_STATE_SIZE -->384<!-- CONST END BXMSS_8_BDS_STATE_SIZE --> bytes | <!-- CONST START BXMSS_8_BDS_SIGN_COMPRESSIONS_AVG -->1914<!-- CONST END BXMSS_8_BDS_SIGN_COMPRESSIONS_AVG --> | <!-- CONST START BXMSS_8_SIGN_COMPRESSIONS_AVG -->133447<!-- CONST END BXMSS_8_SIGN_COMPRESSIONS_AVG --> |
+| BXMSS; depth 10 | 2 | <!-- CONST START BXMSS_10_BDS_STATE_SIZE -->496<!-- CONST END BXMSS_10_BDS_STATE_SIZE --> bytes | <!-- CONST START BXMSS_10_BDS_SIGN_COMPRESSIONS_AVG -->2433<!-- CONST END BXMSS_10_BDS_SIGN_COMPRESSIONS_AVG --> | <!-- CONST START BXMSS_10_SIGN_COMPRESSIONS_AVG -->534341<!-- CONST END BXMSS_10_SIGN_COMPRESSIONS_AVG --> |
+| BXMSS; depth 12 | 2 | <!-- CONST START BXMSS_12_BDS_STATE_SIZE -->608<!-- CONST END BXMSS_12_BDS_STATE_SIZE --> bytes | <!-- CONST START BXMSS_12_BDS_SIGN_COMPRESSIONS_AVG -->2954<!-- CONST END BXMSS_12_BDS_SIGN_COMPRESSIONS_AVG --> | <!-- CONST START BXMSS_12_SIGN_COMPRESSIONS_AVG -->2137923<!-- CONST END BXMSS_12_SIGN_COMPRESSIONS_AVG --> |
+| BXMSS; depth 16 | 2 | <!-- CONST START BXMSS_16_BDS_STATE_SIZE -->832<!-- CONST END BXMSS_16_BDS_STATE_SIZE --> bytes | <!-- CONST START BXMSS_16_BDS_SIGN_COMPRESSIONS_AVG -->3998<!-- CONST END BXMSS_16_BDS_SIGN_COMPRESSIONS_AVG --> | <!-- CONST START BXMSS_16_SIGN_COMPRESSIONS_AVG -->34209599<!-- CONST END BXMSS_16_SIGN_COMPRESSIONS_AVG --> |
+| BXMSS; depth 20 | 2 | <!-- CONST START BXMSS_20_BDS_STATE_SIZE -->1056<!-- CONST END BXMSS_20_BDS_STATE_SIZE --> bytes | <!-- CONST START BXMSS_20_BDS_SIGN_COMPRESSIONS_AVG -->5042<!-- CONST END BXMSS_20_BDS_SIGN_COMPRESSIONS_AVG --> | <!-- CONST START BXMSS_20_SIGN_COMPRESSIONS_AVG -->547356475<!-- CONST END BXMSS_20_SIGN_COMPRESSIONS_AVG --> |
 
-At depth 20, one kilobyte of BDS state makes stateful signing roughly <!-- CONST START BXMSS_20_BDS_SIGN_SPEED_RATIO -->98075<!-- CONST END BXMSS_20_BDS_SIGN_SPEED_RATIO -->x faster.
+At depth 20, one kilobyte of BDS state makes stateful signing roughly <!-- CONST START BXMSS_20_BDS_SIGN_SPEED_RATIO -->108559<!-- CONST END BXMSS_20_BDS_SIGN_SPEED_RATIO -->x faster.
 
 The signer builds the initial state with `bds_state_init`, and then produces each stateful signature as follows:
 1. Select the signing leaf from the state counter with [`shrincs_sf_leaf_select`](../SHRINCS.md#shrincs_sf_leaf_select).
 2. Bring the state to that leaf with `bds_state_sync`. If the state is ahead of the leaf, refuse stateful signing.
-3. Persist the incremented state counter, as in [Store-then-Sign](state.md#store-then-sign).
+3. Persist the incremented state counter, or the record of exhaustion at the last usable counter, as in [Store-then-Sign](state.md#store-then-sign).
 4. Read the leaf's authentication path with `bds_auth_path`, and generate the signature with `fxmss_sign_from_auth_path`.
 5. Advance the state with `bds_state_update`, and persist it.
 
@@ -482,12 +482,12 @@ def bds_state_update(
   # lowest layer whose authentication path node is about to change to a left
   # node. Equals the number of trailing one bits of s.
   tau = 0
-  while (s >> tau) & 1 == 1:
+  while (s >> tau) % 2 == 1:
     tau += 1
 
   # If the authentication node on layer tau sits below a left node, remember
   # it: it is the right child from which that left node will later be computed.
-  if tau < tree_depth - 1 and (s >> (tau + 1)) & 1 == 0:
+  if tau < tree_depth - 1 and (s >> (tau + 1)) % 2 == 0:
     bds_state['keep'][tau] = bds_state['auth'][tau]
 
   if tau == 0:

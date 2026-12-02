@@ -381,12 +381,12 @@ def bds_state_update(
   # lowest layer whose authentication path node is about to change to a left
   # node. Equals the number of trailing one bits of s.
   tau = 0
-  while (s >> tau) & 1 == 1:
+  while (s >> tau) % 2 == 1:
     tau += 1
 
   # If the authentication node on layer tau sits below a left node, remember
   # it: it is the right child from which that left node will later be computed.
-  if tau < tree_depth - 1 and (s >> (tau + 1)) & 1 == 0:
+  if tau < tree_depth - 1 and (s >> (tau + 1)) % 2 == 0:
     bds_state['keep'][tau] = bds_state['auth'][tau]
 
   if tau == 0:
