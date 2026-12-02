@@ -3,8 +3,8 @@
 # Optional, signer-side cache constructions for SHRINCS signers, specified in
 # docs/CACHE_MANAGEMENT.md. Caching is not consensus-relevant: it changes
 # neither the signatures a keypair produces, nor their encoding, nor the
-# verifier. Every function here is validated against the naive algorithms in
-# shrincs.py by tests/caches/test_caches.py.
+# verifier. Every function here is validated by the tests in tests/caches,
+# directly or indirectly against the naive algorithms in shrincs.py.
 
 from .shrincs import *
 
@@ -450,3 +450,59 @@ def bds_state_sync(
   while bds_state['leaf_index'] < leaf_index:
     bds_state_update(bds_state, sk_seed, pk_seed, tree_depth)
   return True
+
+def bds_treehash_progress(
+    leaf_index: UInt64, tree_depth: UInt8, bds_k: UInt8
+) -> list[Optional[UInt64]]:
+  """
+  The BDS treehash progress function. Computes how many leaves each treehash instance of a
+  BDS state has consumed for the node it currently builds, from the position of the state
+  alone. The result describes the state which `bds_state_init` and `leaf_index` state updates
+  lead to, without performing them.
+
+  - Inputs:
+    - `leaf_index`: a 64-bit unsigned integer, the index of the WOTS+C leaf the BDS state is positioned at.
+    - `tree_depth`: an 8-bit unsigned integer, the depth of the BXMSS tree.
+    - `bds_k`: an 8-bit unsigned integer, the parameter `bds_k` of the BDS state.
+  - Output:
+    - a list with one entry per treehash instance `j`: the number of leaves consumed for its
+      current node, which is `2**j` if the node is completed, or `None` if the instance has
+      no node left to build.
+
+  This function is only used in the stateful path, and only by the signer.
+
+  Instance `j` is restarted by every `2**(j + 1)`-th state update, the `m`-th time on node
+  `2 * m + 3` of layer `j` if the layer has that node, and every state update distributes
+  `(tree_depth - bds_k) // 2` treehash updates of one leaf each. `bds_treehash_update` always
+  serves the lowest active instance: while instance `k` is active, every active instance above
+  it has consumed a multiple of `2**k` leaves, and so holds no stacked node below layer `k`.
+  Each instance has therefore received the treehash updates which the instances below it left
+  over since its restart, up to the `2**j` leaves of its node.
+  """
+  instance_count = tree_depth - bds_k
+  budget = instance_count // 2
+
+  progress: list[UInt64] = []
+  for j in range(instance_count):
+    # The state updates so far restarted instance j this many times, last on node 2 * restarts + 3.
+    restarts = leaf_index >> (j + 1)
+    if 2 * restarts + 3 >= 2**(tree_depth - j):
+      break # that node lies beyond the edge of the tree, and so do those of the instances above
+    if restarts == 0:
+      progress.append(2**j) # the node computed by bds_state_init
+      continue
+
+    # The state updates since the one which restarted instance j, and the treehash updates
+    # they distributed, that one included.
+    since = leaf_index % 2**(j + 1)
+    updates = budget * (since + 1)
+
+    # The instances below were served first. In that time, instance k completed one node of
+    # 2**k leaves per restart, and came as far with its current node as computed above.
+    for k in range(j):
+      updates -= (since >> (k + 1)) * 2**k + progress[k]
+
+    progress.append(min(2**j, updates))
+
+  # The remaining instances have no node left to build.
+  return progress + [None] * (instance_count - len(progress))
