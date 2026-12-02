@@ -506,3 +506,73 @@ def bds_treehash_progress(
 
   # The remaining instances have no node left to build.
   return progress + [None] * (instance_count - len(progress))
+
+def bds_state_layout(leaf_index: UInt64, tree_depth: UInt8, bds_k: UInt8) -> dict:
+  """
+  The BDS state layout function. Computes which nodes of the BXMSS tree a BDS state holds,
+  from the position of the state alone. A node is named by its own position in the tree,
+  the pair `(node_index, layer)`, as in the keys of `retain`.
+
+  - Inputs:
+    - `leaf_index`: a 64-bit unsigned integer, the index of the WOTS+C leaf the BDS state is positioned at.
+    - `tree_depth`: an 8-bit unsigned integer, the depth of the BXMSS tree.
+    - `bds_k`: an 8-bit unsigned integer, the parameter `bds_k` of the BDS state.
+  - Output:
+    - a BDS state layout: a dictionary with the fields of a BDS state, which holds the position
+      of a node wherever the state holds a node. The integers of the state are part of the
+      layout: `leaf_index`, `bds_k`, every `next_leaf` and the layers in every `stack`.
+
+  This function is only used in the stateful path, and only by the signer.
+
+  Putting the node at each position in place of that position gives the state which
+  `bds_state_init` and `leaf_index` state updates lead to. Layers are counted as in `bds_state_init`.
+  """
+  # A state positioned past the last leaf has no layout.
+  assert leaf_index < 2**tree_depth
+
+  # The authentication path holds the sibling of the leaf's ancestor on every layer.
+  auth = []
+  for j in range(tree_depth):
+    auth.append(((leaf_index >> j) ^ 1, j))
+
+  # keep holds the leaf's ancestor on layer j while that ancestor is a right node below a
+  # left node: that left node is computed from it when it enters the path.
+  keep = {}
+  for j in range(tree_depth - 1):
+    if (leaf_index >> j) % 4 == 1:
+      keep[j] = (leaf_index >> j, j)
+
+  # The right node which enters the path next, on every layer below the top one.
+  next_right = []
+  for j in range(tree_depth - 1):
+    next_right.append(2 * (leaf_index >> (j + 1)) + 3)
+
+  # On the top layers, retain holds that node and every right node after it.
+  retain = {}
+  for j in range(tree_depth - bds_k, tree_depth - 1):
+    for node_index in range(next_right[j], 2**(tree_depth - j), 2):
+      retain[(node_index, j)] = (node_index, j)
+
+  # On the layers below them, a treehash instance builds that node.
+  progress = bds_treehash_progress(leaf_index, tree_depth, bds_k)
+  treehash: list[dict] = []
+  for j in range(tree_depth - bds_k):
+    consumed = progress[j]
+    if consumed is None:
+      treehash.append({'node': None, 'next_leaf': None, 'stack': []})
+    elif consumed == 2**j:
+      treehash.append({'node': (next_right[j], j), 'next_leaf': None, 'stack': []})
+    else:
+      # The instance has consumed the leftmost leaves below its node. They split into one
+      # complete subtree per one bit of their count, the largest first, and the stack holds
+      # the roots of these subtrees.
+      next_leaf = next_right[j] * 2**j
+      stack = []
+      for i in range(j):
+        layer = j - 1 - i
+        if (consumed >> layer) % 2 == 1:
+          stack.append((layer, (next_leaf >> layer, layer)))
+          next_leaf += 2**layer
+      treehash.append({'node': None, 'next_leaf': next_leaf, 'stack': stack})
+
+  return {'leaf_index': leaf_index, 'bds_k': bds_k, 'auth': auth, 'keep': keep, 'retain': retain, 'treehash': treehash}

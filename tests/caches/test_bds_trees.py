@@ -9,7 +9,8 @@ import unittest
 from typing import Optional
 
 from impl.caches import (
-  bds_auth_path, bds_state_init, bds_state_update, bds_treehash_progress,
+  bds_auth_path, bds_state_init, bds_state_layout, bds_state_update,
+  bds_treehash_progress,
 )
 from tests.caches.stand_in import StandInTree, stand_in_leaves
 
@@ -19,7 +20,8 @@ PK_SEED = bytes(range(16, 32))
 
 # The deepest tree to walk. Up to this depth there are 36 pairs of tree depth
 # and `bds_k`, with up to ten treehash instances sharing up to five treehash
-# updates per leaf. Walking all of them takes about a second.
+# updates per leaf. Walking all of them takes about a second, and comparing a
+# whole state at every leaf a few seconds.
 MAX_TREE_DEPTH = 12
 
 
@@ -47,6 +49,24 @@ def treehash_progress(bds_state: dict) -> list[Optional[int]]:
     else:
       progress.append(None)
   return progress
+
+def fill_layout(layout: dict, tree: StandInTree) -> dict:
+  """Puts the node of a tree at every position of a BDS state layout, which gives a BDS state."""
+  return {
+    'leaf_index': layout['leaf_index'],
+    'bds_k': layout['bds_k'],
+    'auth': [tree.node(*position) for position in layout['auth']],
+    'keep': {j: tree.node(*position) for (j, position) in layout['keep'].items()},
+    'retain': {key: tree.node(*position) for (key, position) in layout['retain'].items()},
+    'treehash': [
+      {
+        'node': None if th['node'] is None else tree.node(*th['node']),
+        'next_leaf': th['next_leaf'],
+        'stack': [(layer, tree.node(*position)) for (layer, position) in th['stack']],
+      }
+      for th in layout['treehash']
+    ],
+  }
 
 
 class BdsWholeTreeTest(unittest.TestCase):
@@ -85,6 +105,27 @@ class BdsWholeTreeTest(unittest.TestCase):
             f"leaf {leaf_index}",
           )
           bds_state_update(bds_state, SK_SEED, PK_SEED, tree_depth)
+
+  # A BDS state must hold, at every leaf, the nodes which its layout names and nothing
+  # else: the layout filled from the tree must be the state.
+  def test_state_layout_at_every_leaf(self):
+    for (tree_depth, bds_k) in bds_parameters(MAX_TREE_DEPTH):
+      with self.subTest(tree_depth=tree_depth, bds_k=bds_k):
+        tree = StandInTree(SK_SEED, PK_SEED, tree_depth)
+        bds_state = bds_state_init(SK_SEED, PK_SEED, tree_depth, bds_k)
+
+        for leaf_index in range(2**tree_depth):
+          filled = fill_layout(bds_state_layout(leaf_index, tree_depth, bds_k), tree)
+          # Name the fields which differ. The diff of two whole states, which assertEqual
+          # would print, takes long to produce and to read.
+          if filled != bds_state:
+            fields = [field for field in bds_state if filled[field] != bds_state[field]]
+            self.fail(f"leaf {leaf_index}: the filled layout differs from the state in {fields}")
+          bds_state_update(bds_state, SK_SEED, PK_SEED, tree_depth)
+
+        # A state positioned past the last leaf has no layout.
+        with self.assertRaises(AssertionError):
+          bds_state_layout(2**tree_depth, tree_depth, bds_k)
 
 
 if __name__ == "__main__":
