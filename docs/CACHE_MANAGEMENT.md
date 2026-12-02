@@ -15,7 +15,7 @@ The pseudocode below is generated from the reference implementation by [`pydoc_i
 
 Every stateless signature contains a top-layer tree signature. A cold signer regenerates this tree for each stateless signature: `2**SPHX_XMSS_HEIGHT` WOTS-TW leaves.
 
-The stateless cache stores the WOTS-TW public keys of the top-layer tree: `2**SPHX_XMSS_HEIGHT` hashes of 16 bytes each, or <!-- CONST START SL_LEAF_CACHE_SIZE -->8192<!-- CONST END SL_LEAF_CACHE_SIZE --> bytes in total. The cache is filled once by `xmss_leaf_cache_gen`.
+The stateless cache stores the WOTS-TW public keys of the top-layer tree: `2**SPHX_XMSS_HEIGHT` hashes of 16 bytes each, or <!-- CONST START SL_LEAF_CACHE_SIZE -->8192<!-- CONST END SL_LEAF_CACHE_SIZE --> bytes in total. The cache is filled once by `xmss_leaf_cache_gen`, with `layer = SPHX_LAYER_COUNT - 1` and `tree_address = 0`.
 
 To use the cache, the signer substitutes `xmss_sign_from_cache` for `xmss_sign` at the top layer of `hypertree_sign` (that is, when `j == SPHX_LAYER_COUNT - 1`). The internal Merkle nodes above the cached leaves are recomputed on demand by `xmss_node_from_cache`. This reduces the cost of signing the top layer from <!-- CONST START STATELESS_XMSS_SIGN_COMPRESSIONS_AVG -->292065<!-- CONST END STATELESS_XMSS_SIGN_COMPRESSIONS_AVG --> to <!-- CONST START STATELESS_XMSS_SIGN_CACHED_COMPRESSIONS_AVG -->795<!-- CONST END STATELESS_XMSS_SIGN_CACHED_COMPRESSIONS_AVG --> compressions on average, and the total cost of a stateless signature from <!-- CONST START STATELESS_SIGN_COMPRESSIONS_AVG -->1707229<!-- CONST END STATELESS_SIGN_COMPRESSIONS_AVG --> to <!-- CONST START STATELESS_SIGN_CACHED_COMPRESSIONS_AVG -->1415959<!-- CONST END STATELESS_SIGN_CACHED_COMPRESSIONS_AVG --> compressions - a speedup of <!-- CONST START STATELESS_SIGN_CACHED_SPEED_RATIO -->1.21<!-- CONST END STATELESS_SIGN_CACHED_SPEED_RATIO -->x.
 
@@ -23,12 +23,13 @@ To use the cache, the signer substitutes `xmss_sign_from_cache` for `xmss_sign` 
 
 <!-- DOC START xmss_leaf_cache_gen -->
 The XMSS cache generation function. Computes the WOTS-TW public keys of every leaf in the XMSS tree
-at the location prefilled in `ADRS`, for reuse across signatures as a leaf cache.
+at `layer` and `tree_address`, for reuse across signatures as a leaf cache.
 
 - Inputs:
   - `sk_seed`: a 16-byte secret.
   - `pk_seed`: a 16-byte public seed.
-  - `ADRS`: a 22-byte address.
+  - `layer`: an 8-bit unsigned integer, the hypertree layer of the XMSS tree.
+  - `tree_address`: a 64-bit unsigned integer, the index of the XMSS tree in its layer.
 - Output:
   - a list of `2**SPHX_XMSS_HEIGHT` 16-byte WOTS-TW public key hashes, ordered by leaf index.
 
@@ -36,12 +37,11 @@ This function is only used in the stateless path, and only by the signer.
 
 ```py
 def xmss_leaf_cache_gen(
-    sk_seed: Bytes[16], pk_seed: Bytes[16], ADRS: bytearray
+    sk_seed: Bytes[16], pk_seed: Bytes[16], layer: UInt8, tree_address: UInt64
 ) -> Array[Bytes[16], 2**SPHX_XMSS_HEIGHT]:
   leaf_cache = [b''] * 2**SPHX_XMSS_HEIGHT
   for leaf_index in range(2**SPHX_XMSS_HEIGHT):
-    ADRS[10:14] = leaf_index.to_bytes(4)
-    leaf_cache[leaf_index] = wots_tw_pubkey_gen(sk_seed, pk_seed, ADRS)
+    leaf_cache[leaf_index] = wots_tw_pubkey_gen(sk_seed, pk_seed, layer, tree_address, leaf_index)
   return leaf_cache
 ```
 <!-- DOC END xmss_leaf_cache_gen -->
@@ -57,7 +57,8 @@ keys from `leaf_cache` instead of regenerating them, and requires no secret key.
   - `node_index`: a 32-bit unsigned integer, the index (from the left) of the node in the XMSS layer.
   - `node_height`: a 32-bit unsigned integer, the height (from the bottom) of the node in the XMSS layer.
   - `pk_seed`: a 16-byte public seed.
-  - `ADRS`: a 22-byte address.
+  - `layer`: an 8-bit unsigned integer, the hypertree layer of the XMSS tree.
+  - `tree_address`: a 64-bit unsigned integer, the index of the XMSS tree in its layer.
 - Output:
   - a 16-byte XMSS node hash.
 
@@ -69,23 +70,25 @@ def xmss_node_from_cache(
     node_index: UInt32,
     node_height: UInt32,
     pk_seed: Bytes[16],
-    ADRS: bytearray,
+    layer: UInt8,
+    tree_address: UInt64,
 ) -> Bytes[16]:
   if node_height == 0: # Bottom layer: read the WOTS-TW pubkey hash from the cache.
     return leaf_cache[node_index]
 
   # Recursively derive the left/right child nodes.
-  lchild_index = 2 * node_index
+  lchild_index = node_index << 1
   child_height = node_height - 1
-  lchild = xmss_node_from_cache(leaf_cache, lchild_index, child_height, pk_seed, ADRS)
-  rchild = xmss_node_from_cache(leaf_cache, lchild_index + 1, child_height, pk_seed, ADRS)
+  lchild = xmss_node_from_cache(
+    leaf_cache, lchild_index, child_height, pk_seed, layer, tree_address
+  )
+  rchild = xmss_node_from_cache(
+    leaf_cache, lchild_index + 1, child_height, pk_seed, layer, tree_address
+  )
 
   # Compute and return the parent node.
-  ADRS[9] = SL_XMSS_TREE
-  ADRS[10:14] = zeros(4)
-  ADRS[14:18] = node_height.to_bytes(4)
-  ADRS[18:22] = node_index.to_bytes(4)
-  return H(pk_seed, ADRS, lchild + rchild)
+  parent = XmssTree(layer, tree_address, node_height, node_index)
+  return H(pk_seed, parent, lchild + rchild)
 ```
 <!-- DOC END xmss_node_from_cache -->
 
@@ -101,7 +104,8 @@ authentication path from `leaf_cache` instead of regenerating every WOTS-TW leaf
   - `leaf_cache`: the WOTS-TW public keys of the tree, from `xmss_leaf_cache_gen`.
   - `keypair_index`: a 32-bit unsigned integer, the index of the WOTS-TW keypair to sign with.
   - `pk_seed`: a 16-byte public seed.
-  - `ADRS`: a 22-byte address.
+  - `layer`: an 8-bit unsigned integer, the hypertree layer of the XMSS tree.
+  - `tree_address`: a 64-bit unsigned integer, the index of the XMSS tree in its layer.
 - Output:
   - a `SPHX_XMSS_SIGNATURE_SIZE`-byte signature.
 
@@ -114,16 +118,16 @@ def xmss_sign_from_cache(
     leaf_cache: Array[Bytes[16], 2**SPHX_XMSS_HEIGHT],
     keypair_index: UInt32,
     pk_seed: Bytes[16],
-    ADRS: bytearray,
+    layer: UInt8,
+    tree_address: UInt64,
 ) -> Bytes[SPHX_XMSS_SIGNATURE_SIZE]:
   # Sign the message with WOTS-TW.
-  ADRS[10:14] = keypair_index.to_bytes(4)
-  sig = wots_tw_sign(message, sk_seed, pk_seed, ADRS)
+  sig = wots_tw_sign(message, sk_seed, pk_seed, layer, tree_address, keypair_index)
 
   # Append the Merkle authentication path.
   for j in range(SPHX_XMSS_HEIGHT):
     sibling_index = (keypair_index >> j) ^ 1
-    sig += xmss_node_from_cache(leaf_cache, sibling_index, j, pk_seed, ADRS)
+    sig += xmss_node_from_cache(leaf_cache, sibling_index, j, pk_seed, layer, tree_address)
 
   return sig
 ```
@@ -158,14 +162,13 @@ def uxmss_cache_gen(
   assert tree_depth >= 1
 
   cache = {}
-  ADRS = bytearray(22)
 
   # The deepest layer holds two WOTS+C leaves; every layer above holds one, as the right sibling of the spine.
   # A UXMSS tree is unbalanced, hence `tree_balanced` is false.
   deepest_height = FXMSS_HEIGHT - tree_depth
-  cache[(0, deepest_height)] = fxmss_node(sk_seed, 0, deepest_height, pk_seed, False, tree_depth, ADRS)
+  cache[(0, deepest_height)] = fxmss_node(sk_seed, 0, deepest_height, pk_seed, False, tree_depth)
   for node_height in range(deepest_height, FXMSS_HEIGHT):
-    cache[(1, node_height)] = fxmss_node(sk_seed, 1, node_height, pk_seed, False, tree_depth, ADRS)
+    cache[(1, node_height)] = fxmss_node(sk_seed, 1, node_height, pk_seed, False, tree_depth)
 
   return cache
 ```
@@ -199,17 +202,14 @@ def uxmss_auth_path(
   deepest_height = FXMSS_HEIGHT - tree_depth
   leaf_depth = FXMSS_HEIGHT - leaf_height
 
-  ADRS = bytearray(22)
-  ADRS[9] = SF_FXMSS_TREE
-
   # The leaf's sibling: a cached leaf on the deepest layer, or a spine node recombined from the cached leaves below it.
   if leaf_height == deepest_height:
     sibling = uxmss_cache[(leaf_index ^ 1, leaf_height)]
   else:
     sibling = uxmss_cache[(0, deepest_height)]
     for node_height in range(deepest_height + 1, leaf_height + 1):
-      ADRS[0] = node_height
-      sibling = H(pk_seed, ADRS, sibling + uxmss_cache[(1, node_height - 1)])
+      parent = FxmssTree(node_height, 0)
+      sibling = H(pk_seed, parent, sibling + uxmss_cache[(1, node_height - 1)])
 
   # Every node above the sibling is a cached leaf.
   auth_path = [sibling]
@@ -236,7 +236,7 @@ appends the given `auth_path` instead of regenerating its nodes with `fxmss_node
   - `tree_depth`: an 8-bit unsigned integer, the depth of the FXMSS tree.
   - `auth_path`: a list of `FXMSS_HEIGHT - leaf_height` 16-byte authentication path nodes, ordered from the leaf's sibling upwards.
 - Output:
-  - a `2 + 16 * (WOTS_C_CHAIN_COUNT + FXMSS_HEIGHT - leaf_height)`-byte signature, or null.
+  - a `2 + 16 * (WOTS_C_CHAIN_COUNT + FXMSS_HEIGHT - leaf_height)`-byte signature, or `Err(WotsCGrindExhausted())`.
 
 This function is only used in the stateful path, and only by the signer.
 
@@ -250,7 +250,7 @@ def fxmss_sign_from_auth_path(
     tree_balanced: bool,
     tree_depth: UInt8,
     auth_path: list[Bytes[16]],
-) -> Optional[Bytes[FXMSS_SIGNATURE_SIZE_MIN:FXMSS_SIGNATURE_SIZE_MAX]]:
+) -> Result[Bytes[FXMSS_SIGNATURE_SIZE_MIN:FXMSS_SIGNATURE_SIZE_MAX], WotsCGrindExhausted]:
   leaf_depth = FXMSS_HEIGHT - leaf_height
   assert len(auth_path) == leaf_depth
 
@@ -260,13 +260,11 @@ def fxmss_sign_from_auth_path(
   else:
     assert leaf_index == 1 or leaf_depth == tree_depth
 
-  ADRS = bytearray(22)
-  ADRS[0] = leaf_height
-  ADRS[1:9] = leaf_index.to_bytes(8)
-  ADRS[10:14] = bytes([tree_balanced, tree_depth]) + zeros(2)
-  sig = wots_c_sign(message_digest, sk_seed, pk_seed, ADRS)
-  if sig is None:
-    return None
+  sig = wots_c_sign(
+    message_digest, sk_seed, pk_seed, leaf_height, leaf_index, tree_balanced, tree_depth
+  )
+  if isinstance(sig, Err):
+    return sig # practically impossible
 
   # Append the precomputed Merkle authentication path.
   return sig + concat(auth_path)
@@ -347,18 +345,17 @@ def bds_state_init(
   assert (tree_depth - bds_k) % 2 == 0
 
   leaf_layer = FXMSS_HEIGHT - tree_depth
-  ADRS = bytearray(22)
 
   # The authentication path of leaf zero. A BXMSS tree is balanced, hence `tree_balanced` is true.
   auth = [b''] * tree_depth
   for j in range(tree_depth):
-    auth[j] = fxmss_node(sk_seed, 1, leaf_layer + j, pk_seed, True, tree_depth, ADRS)
+    auth[j] = fxmss_node(sk_seed, 1, leaf_layer + j, pk_seed, True, tree_depth)
 
   # One treehash instance per layer below the retained layers.
-  treehash = [None] * (tree_depth - bds_k)
+  treehash: list[Optional[dict]] = [None] * (tree_depth - bds_k)
   for j in range(tree_depth - bds_k):
     treehash[j] = {
-      'node': fxmss_node(sk_seed, 3, leaf_layer + j, pk_seed, True, tree_depth, ADRS),
+      'node': fxmss_node(sk_seed, 3, leaf_layer + j, pk_seed, True, tree_depth),
       'next_leaf': None,
       'stack': [],
     }
@@ -367,7 +364,7 @@ def bds_state_init(
   retain = {}
   for j in range(tree_depth - bds_k, tree_depth - 1):
     for node_index in range(3, 2**(tree_depth - j), 2):
-      retain[(node_index, j)] = fxmss_node(sk_seed, node_index, leaf_layer + j, pk_seed, True, tree_depth, ADRS)
+      retain[(node_index, j)] = fxmss_node(sk_seed, node_index, leaf_layer + j, pk_seed, True, tree_depth)
 
   return {'leaf_index': 0, 'bds_k': bds_k, 'auth': auth, 'keep': {}, 'retain': retain, 'treehash': treehash}
 ```
@@ -421,7 +418,7 @@ def bds_treehash_update(
   leaf_layer = FXMSS_HEIGHT - tree_depth
 
   # Pick the instance to receive this update.
-  best, best_low = None, None
+  best, best_low = None, 0
   for j in range(len(bds_state['treehash'])):
     th = bds_state['treehash'][j]
     if th['next_leaf'] is None:
@@ -435,17 +432,13 @@ def bds_treehash_update(
   # Consume the instance's next leaf and merge it up the stack.
   th = bds_state['treehash'][best]
   leaf_index = th['next_leaf']
-  ADRS = bytearray(22)
-  node = fxmss_node(sk_seed, leaf_index, leaf_layer, pk_seed, True, tree_depth, ADRS)
+  node = fxmss_node(sk_seed, leaf_index, leaf_layer, pk_seed, True, tree_depth)
   node_layer = 0
   while th['stack'] and th['stack'][-1][0] == node_layer:
     (_, lchild) = th['stack'].pop()
     node_layer += 1
-    ADRS[0] = leaf_layer + node_layer
-    ADRS[1:9] = (leaf_index >> node_layer).to_bytes(8)
-    ADRS[9] = SF_FXMSS_TREE
-    ADRS[10:22] = zeros(12)
-    node = H(pk_seed, ADRS, lchild + node)
+    parent = FxmssTree(leaf_layer + node_layer, leaf_index >> node_layer)
+    node = H(pk_seed, parent, lchild + node)
 
   if node_layer == best:
     th['node'] = node
@@ -497,21 +490,16 @@ def bds_state_update(
   if tau < tree_depth - 1 and (s >> (tau + 1)) & 1 == 0:
     bds_state['keep'][tau] = bds_state['auth'][tau]
 
-  ADRS = bytearray(22)
-
   if tau == 0:
     # Leaf s is a left child: it becomes the bottom authentication node.
-    bds_state['auth'][0] = fxmss_node(sk_seed, s, leaf_layer, pk_seed, True, tree_depth, ADRS)
+    bds_state['auth'][0] = fxmss_node(sk_seed, s, leaf_layer, pk_seed, True, tree_depth)
   else:
     # The left node entering the path on layer tau is the parent of the old
     # authentication node below it and the node remembered in keep.
     lchild = bds_state['auth'][tau - 1]
     rchild = bds_state['keep'].pop(tau - 1)
-    ADRS[0] = leaf_layer + tau
-    ADRS[1:9] = (s >> tau).to_bytes(8)
-    ADRS[9] = SF_FXMSS_TREE
-    ADRS[10:22] = zeros(12)
-    bds_state['auth'][tau] = H(pk_seed, ADRS, lchild + rchild)
+    parent = FxmssTree(leaf_layer + tau, s >> tau)
+    bds_state['auth'][tau] = H(pk_seed, parent, lchild + rchild)
 
     # Below tau, fresh right nodes enter the path: from the treehash instances
     # on the lower layers, and from retain on the top layers.

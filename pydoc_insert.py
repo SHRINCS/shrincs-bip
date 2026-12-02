@@ -20,9 +20,26 @@ DOCUMENTS = [
   {'markdown': 'docs/CACHE_MANAGEMENT.md', 'source': 'impl/caches.py'},
 ]
 
+address_type_names = [
+  'Address',
+  'WotsTwHash',
+  'WotsTwPrf',
+  'WotsTwPk',
+  'XmssTree',
+  'ForsTree',
+  'ForsRoots',
+  'ForsPrf',
+  'WotsCHash',
+  'WotsCPrf',
+  'WotsCPk',
+  'WotsCGrind',
+  'FxmssTree',
+]
+
 class SourceFile:
   """
-  The top-level function definitions of one python source file, by name.
+  The top-level function definitions and address types of one python source
+  file, by name.
   """
   def __init__(self, path: str):
     with open(path) as fh:
@@ -31,10 +48,17 @@ class SourceFile:
     self.source_lines = source.splitlines(keepends = True)
     self.code_lines = [line.rstrip() for line in source.split('\n')]
 
+    source_ast = ast.parse(source)
+
     self.definitions = {}
-    for node in ast.parse(source).body:
+    for node in source_ast.body:
       if isinstance(node, ast.FunctionDef):
         self.definitions[node.name] = node
+
+    self.address_types = [
+      node for node in source_ast.body
+      if isinstance(node, ast.ClassDef) and node.name in address_type_names
+    ]
 
   #  The first source line of a definition. A decorator is not part of the
   #  node's own extent, and the `@` may sit on a line above the expression it
@@ -47,6 +71,13 @@ class SourceFile:
     while not self.code_lines[line].lstrip().startswith('@'):
       line -= 1
     return line
+
+  def address_types_code(self) -> str:
+    if [node.name for node in self.address_types] != address_type_names:
+      raise RuntimeError('address types are missing or out of order')
+    starts_at = self.start_line(self.address_types[0])
+    ends_at = self.address_types[-1].end_lineno
+    return ''.join(self.source_lines[starts_at:ends_at])
 
 
 class SpecFunction:
@@ -79,6 +110,8 @@ class SpecFunction:
 regex_doc_start = r"^<!-- DOC START (\w+) -->\W*$"
 regex_doc_end = r"^<!-- DOC END (\w+) -->\W*$"
 regex_const = r"<!-- CONST START (\w+) -->\S*<!-- CONST END (\w+) -->"
+address_types_start = '<!-- ADDRESS TYPES START -->\n'
+address_types_end = '<!-- ADDRESS TYPES END -->\n'
 
 def template_document(markdown_path: str, source: SourceFile) -> str:
   with open(markdown_path) as fh:
@@ -90,7 +123,19 @@ def template_document(markdown_path: str, source: SourceFile) -> str:
     while i < len(markdown_lines):
       doc_start_match = re.match(regex_doc_start, markdown_lines[i])
       const_start_match = re.search(regex_const, markdown_lines[i])
-      if doc_start_match:
+      if markdown_lines[i] == address_types_start:
+        out.write(markdown_lines[i])
+        out.write('```py\n')
+        out.write(source.address_types_code())
+        out.write('```\n')
+
+        while markdown_lines[i] != address_types_end:
+          i += 1
+          if i >= len(markdown_lines):
+            raise RuntimeError('failed to find closing ADDRESS TYPES comment')
+        out.write(markdown_lines[i])
+
+      elif doc_start_match:
         definition_name = doc_start_match.group(1)
         out.write(markdown_lines[i])
 
