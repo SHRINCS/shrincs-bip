@@ -9,10 +9,11 @@ import unittest
 from typing import Optional
 
 from impl.caches import (
-  bds_auth_path, bds_state_init, bds_state_layout, bds_state_update,
-  bds_treehash_progress,
+  bds_auth_path, bds_state_init, bds_state_layout, bds_state_nodes,
+  bds_state_update, bds_treehash_progress,
 )
 from tests.caches.stand_in import StandInTree, stand_in_leaves
+from tests.caches.test_caches import bds_node_count
 
 # Arbitrary seeds: the traversal does not depend on their values.
 SK_SEED = bytes(range(16))
@@ -23,6 +24,11 @@ PK_SEED = bytes(range(16, 32))
 # updates per leaf. Walking all of them takes about a second, and comparing a
 # whole state at every leaf a few seconds.
 MAX_TREE_DEPTH = 12
+
+# The deepest tree for the test of `bds_state_nodes`. Collecting the nodes of a
+# state works the same in a tree of any size, and looking at every node of
+# every state takes long in a tree which retains thousands of nodes.
+SMALL_TREE_DEPTH = 9
 
 
 def bds_parameters(max_tree_depth: int) -> list[tuple[int, int]]:
@@ -126,6 +132,21 @@ class BdsWholeTreeTest(unittest.TestCase):
         # A state positioned past the last leaf has no layout.
         with self.assertRaises(AssertionError):
           bds_state_layout(2**tree_depth, tree_depth, bds_k)
+
+  # The nodes collected from a BDS state must be all the nodes it holds, each under
+  # the position it has in the tree.
+  def test_state_nodes_at_every_leaf(self):
+    for (tree_depth, bds_k) in bds_parameters(SMALL_TREE_DEPTH):
+      with self.subTest(tree_depth=tree_depth, bds_k=bds_k):
+        tree = StandInTree(SK_SEED, PK_SEED, tree_depth)
+        bds_state = bds_state_init(SK_SEED, PK_SEED, tree_depth, bds_k)
+
+        for leaf_index in range(2**tree_depth):
+          nodes = bds_state_nodes(bds_state, tree_depth)
+          self.assertEqual(len(nodes), bds_node_count(bds_state), f"leaf {leaf_index}")
+          for (position, node) in nodes.items():
+            self.assertEqual(node, tree.node(*position), f"leaf {leaf_index}, position {position}")
+          bds_state_update(bds_state, SK_SEED, PK_SEED, tree_depth)
 
 
 if __name__ == "__main__":

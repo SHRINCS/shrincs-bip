@@ -576,3 +576,45 @@ def bds_state_layout(leaf_index: UInt64, tree_depth: UInt8, bds_k: UInt8) -> dic
       treehash.append({'node': None, 'next_leaf': next_leaf, 'stack': stack})
 
   return {'leaf_index': leaf_index, 'bds_k': bds_k, 'auth': auth, 'keep': keep, 'retain': retain, 'treehash': treehash}
+
+def bds_state_nodes(bds_state: dict, tree_depth: UInt8) -> dict:
+  """
+  The BDS state node collection function. Collects the nodes which a BDS state holds, each
+  under its position in the BXMSS tree, so that a node can be looked up by the position
+  it is needed at.
+
+  - Inputs:
+    - `bds_state`: a BDS state from `bds_state_init`.
+    - `tree_depth`: an 8-bit unsigned integer, the depth of the BXMSS tree.
+  - Output:
+    - a dictionary which maps the position `(node_index, layer)` of every node held by the
+      state to that 16-byte node.
+
+  This function is only used in the stateful path, and only by the signer.
+
+  The positions are those of `bds_state_layout` for the leaf the state is positioned at.
+  The nodes themselves are taken on trust: a state which holds other nodes than
+  `bds_state_init` and the state updates gave it is not recognized as such.
+  """
+  bds_k = bds_state['bds_k']
+  layout = bds_state_layout(bds_state['leaf_index'], tree_depth, bds_k)
+
+  # Pair every node of the state with the position which the layout holds in its place.
+  nodes = {}
+  for j in range(tree_depth):
+    nodes[layout['auth'][j]] = bds_state['auth'][j]
+  for j in layout['keep']:
+    nodes[layout['keep'][j]] = bds_state['keep'][j]
+  for key in layout['retain']:
+    nodes[layout['retain'][key]] = bds_state['retain'][key]
+  for j in range(tree_depth - bds_k):
+    th_layout = layout['treehash'][j]
+    th = bds_state['treehash'][j]
+    if th_layout['node'] is not None:
+      nodes[th_layout['node']] = th['node']
+    for i in range(len(th_layout['stack'])):
+      (_, position) = th_layout['stack'][i]
+      (_, node) = th['stack'][i]
+      nodes[position] = node
+
+  return nodes
