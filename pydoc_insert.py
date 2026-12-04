@@ -12,9 +12,9 @@ docstrings and exact python code for reference functions and constants
 into SHRINCS.md. We parse markdown comments as doc/const insert directives.
 """
 
-from impl import shrincs, meta
+from impl import meta
 
-with open('impl/shrincs.py') as fh:
+with open('impl/shrincs.py', encoding='utf-8') as fh:
   shrincs_source = fh.read()
 
 shrincs_source_lines = shrincs_source.splitlines(keepends = True)
@@ -96,7 +96,6 @@ class SpecFunction:
 
 
 regex_doc_start = r"^<!-- DOC START (\w+) -->\W*$"
-regex_doc_end = r"^<!-- DOC END (\w+) -->\W*$"
 regex_const = r"<!-- CONST START (\w+) -->\S*<!-- CONST END (\w+) -->"
 address_types_start = '<!-- ADDRESS TYPES START -->\n'
 address_types_end = '<!-- ADDRESS TYPES END -->\n'
@@ -107,11 +106,11 @@ if __name__ == "__main__":
                      help="Produce the templated specification file in SHRINCS.new.md but do not overwrite SHRINCS.md.")
   args = parser.parse_args()
 
-  with open('SHRINCS.md') as fh:
+  with open('SHRINCS.md', encoding='utf-8') as fh:
     markdown_lines = [line for line in fh]
 
   # with sys.stdout as out:
-  with open('SHRINCS.new.md', 'w') as out:
+  with open('SHRINCS.new.md', 'w', encoding='utf-8', newline='\n') as out:
     i = 0
     while i < len(markdown_lines):
       doc_start_match = re.match(regex_doc_start, markdown_lines[i])
@@ -148,7 +147,6 @@ if __name__ == "__main__":
             raise RuntimeError("failed to find closing <!-- DOC END %s --> comment" % definition_name)
 
       elif const_start_match:
-        replacements = []
         line = markdown_lines[i]
         for match in re.finditer(regex_const, markdown_lines[i]):
           matched_string = match.group(0)
