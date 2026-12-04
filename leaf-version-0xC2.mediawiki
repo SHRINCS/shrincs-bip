@@ -34,15 +34,15 @@ With CHECKSIGMUX a user may commit an output to multiple keys, each potentially 
 
 ===Overview===
 
-This BIP defines a new Tapscript leaf version 0xc2, in which all sigops -- signature verification opcodes like <code>OP_CHECKSIG</code>, <code>OP_CHECKSIGADD</code>, and <code>OP_CHECKSIGVERIFY</code> -- are redefined to support multiple digital signature schemes in the same script and/or script tree. The exact signature verification algorithm to perform is determined in scripts by the single-byte scheme prefix prepended to the public key. The script interpreter detects this byte during each signature operation and then performs the indicated signature verification algorithm on the given public key and a provided signature.
+This BIP defines a new Tapscript leaf version 0xc2, in which all sigops -- signature verification opcodes like <code>OP_CHECKSIG</code>, <code>OP_CHECKSIGADD</code>, and <code>OP_CHECKSIGVERIFY</code> -- are redefined to support multiple digital signature schemes in the same script. The signature verification algorithm to use is determined by the single-byte scheme flag prepended to the public key. The script interpreter reads this byte during each signature operation and then performs the indicated signature verification algorithm on the given public key and a provided signature.
 
 Under Taproot (BIPs 341/342), script-path spends with unknown leaf versions succeed unconditionally, as BIP 342 rules apply only to tapscripts with leaf version 0xc0. Enforcing the rules for leaf version 0xc2 under P2TR is therefore a soft fork requiring its own deployment. Future Tapscript-supporting output types (e.g., P2TRv2, P2MR) inherit this auto-success behavior and may enforce leaf version 0xc2 from inception or activate it later.
 
-Script validation under Tapscript leaf version 0xc2 follows the rules for Tapscript leaf version 0xc0 as specified in BIP 342<ref>https://github.com/bitcoin/bips/blob/master/bip-0342.mediawiki</ref>, except for the following modifications:
+Script validation under Tapscript leaf version 0xc2 follows the rules for Tapscript leaf version 0xc0 as specified in [[bip-0342.mediawiki|BIP 342]], except for the following modifications:
 
-# '''Applicability.''' These modified script validation rules apply to tapscript leaf version 0xc2 on any SegWit output supporting Tapscript including P2TR. For script validations using these modified rules, replace all references to leaf version 0xc0 in BIP 342 with leaf version 0xc2. If the output type is not P2TR, references to BIP 341 with the corresponding specification BIP for the enclosing output type. The enclosing output type spec must supply the script and initial stack for execution.
+# '''Applicability.''' These modified script validation rules apply to tapscript leaf version 0xc2 on any SegWit output supporting Tapscript including P2TR. For script validations using these modified rules, replace all references to leaf version 0xc0 in [[bip-0342.mediawiki|BIP 342]] with leaf version 0xc2. If the output type is not P2TR, references to [[bip-0341.mediawiki|BIP 341]] with the corresponding specification BIP for the enclosing output type. The enclosing output type spec must supply the script and initial stack for execution.
 # '''Signature opcode semantics.''' The rules in BIP 342's "Rules for signature opcodes" and "Signature validation" sections are replaced in their entirety by the rules in the "Signature Verification / Sigop Modifications" section of this BIP.
-# '''Resource limits.''' The maximum stack element size is raised from 520 bytes to 6000 bytes, and the sigops budget accounting mechanism is modified. These changes are specified in the "Resource Limits" section. All other resource limits of BIP 342, such as the 1000 item stack size limit, apply unchanged.
+# '''Resource limits.''' The maximum stack element size is raised from 520 bytes to 6000 bytes, and the sigops budget accounting mechanism is modified. These changes are specified in the "Resource Limits" section. All other resource limits of BIP 342, such as the 1000 item stack size limit, are unchanged.
 
 All other rules of BIP 342 — including the decoding of tapscripts, the <code>OP_SUCCESSx</code> opcodes, disabled opcodes, consensus-enforced MINIMALIF, and the script execution rules — apply verbatim.
 
@@ -98,7 +98,7 @@ In the procedures below, "fail" means script execution MUST fail and terminate i
 # If not <code>ok</code>, fail.
 # Push <code>n + 1</code> and continue.
 
-As with Tapscript version 0xc0 the sigops <code>OP_CHECKMULTISIG</code> and <code>OP_CHECKMULTISIGVERIFY</code> are disabled in Tapscript version 0xc2. The disabled opcodes behave in the same way as <code>OP_RETURN</code>: fail and terminate the script immediately when executed. They are ignored when found in an unexecuted branch of the script.
+As with Tapscript version 0xc0 the sigops <code>OP_CHECKMULTISIG</code> and <code>OP_CHECKMULTISIGVERIFY</code> are disabled in Tapscript version 0xc2. These disabled opcodes behave in the same way as <code>OP_RETURN</code>: fail and terminate the script immediately when executed. They are ignored when found in an unexecuted branch of the script.
 
 ===Threshold and Multi-Signature Scripts===
 
@@ -184,7 +184,7 @@ An alternative approach would be to redefine separate <code>OP_SUCCESSx</code> o
 
 The scheme flag is prepended to the public key rather than to the signature. This ensures the signature scheme is committed to in the tapscript. An attacker who observes a transaction cannot substitute a different scheme and so choose their signature verification function — doing so would require modifying the committed public key in the script. If the flag were part of the signature, an attacker could control which verification algorithm is used. This would allow theft by specifying a reserved (auto-success) algorithm flag.
 
-The security argument is straightforward: To modify the signature scheme used to verify the sugnature, you must be able to modify the public key that a user commits coins to. If you can modify the public key that a user commits coins to, you can substitute the users' public key(s) with your own and spend the output.
+The security argument is straightforward: To modify the signature scheme used to verify the signature, you must be able to modify the public key that a user commits coins to. If you can modify the public key that a user commits coins to, you can substitute the users' public key(s) with your own and spend the output.
 
 ===Why Raise the Limit on Maximum Stack Element Size?===
 
