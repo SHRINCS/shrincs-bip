@@ -88,15 +88,15 @@ In the procedures below, "fail" means script execution MUST fail and terminate i
 #* If fewer than three elements are on the stack, the script MUST fail and terminate immediately.
 # If <code>pubkey</code> is empty, fail.
 # If <code>n</code> is larger than 4 bytes, the script MUST fail and terminate immediately.
-# If <code>signature</code> is empty, push <code>n</code> and continue.
+# If <code>signature</code> is empty, push a CScriptNum with value <code>n</code> and continue.
 # Let <code>flag</code> be the first byte of <code>pubkey</code>, and <code>pubkey_data</code> be the remainder.
-# If <code>flag</code> is reserved (i.e. not a defined scheme flag), push <code>n + 1</code> and continue.
+# If <code>flag</code> is reserved (i.e. not a defined scheme flag), push a CScriptNum with value <code>n + 1</code> and continue.
 # Verify <code>signature</code> against <code>pubkey_data</code> and the transaction data using the signature verification algorithm defined for <code>flag</code>.
 #* Let <code>ok</code> be the boolean verification result.
 #* Let <code>sigops_cost</code> be the sigops cost returned by the verify algorithm.
 # Decrement the sigops budget by <code>sigops_cost</code> and fail if this budget falls below zero.
 # If not <code>ok</code>, fail.
-# Push <code>n + 1</code>.
+# Push a CScriptNum with value <code>n + 1</code>.
 
 As with Tapscript version 0xc0 the sigops <code>OP_CHECKMULTISIG</code> and <code>OP_CHECKMULTISIGVERIFY</code> are disabled in Tapscript version 0xc2. These disabled opcodes behave in the same way as <code>OP_RETURN</code>: fail and terminate the script immediately when executed. They are ignored when found in an unexecuted branch of the script.
 
