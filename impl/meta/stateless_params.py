@@ -89,7 +89,7 @@ sigma_context = Context(prec=int(log10(2**768)) + 1)
 # formula below is a more efficient rewrite that computes the exact
 # same quantity without summing such an enormous number of terms.
 #
-# TODO: link to paper once published
+# https://github.com/conduition/sphincs-security-formula-note/blob/main/spx_sec_formula.pdf
 #
 # Cached: sigma depends only on (leaves, a, k, sigs), so a search that sweeps d
 # and log_w over the same (h, a, k) would otherwise recompute the same expensive
