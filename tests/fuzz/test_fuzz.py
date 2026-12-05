@@ -8,7 +8,6 @@
 # `SHRINCS_FUZZ_ITERS`. Failures print the seed to reproduce the case
 # that caused the error.
 
-import os
 import unittest
 
 from impl import shrincs
@@ -83,7 +82,7 @@ class FuzzVerifyTest(unittest.TestCase):
     )
 
   # Random public keys must be rejected
-  @fuzz(cases=PUBKEY_LENGTH_LIMIT)
+  @fuzz(cases=PUBKEY_LENGTH_LIMIT + 1)
   def test_verify_random_pubkey_of_each_length_never_verifies(self, rng, case):
     blob = rand_bytes(rng, case)
     for sig in (self.sf_sig, self.sl_sig):
