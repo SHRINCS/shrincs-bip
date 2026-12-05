@@ -8,10 +8,11 @@
 # `SHRINCS_FUZZ_ITERS`. Failures print the seed to reproduce the case
 # that caused the error.
 
+import random
 import unittest
 
 from impl import shrincs
-from tests.fuzz.fuzz_case import flip_bit, fuzz, rand_bytes
+from tests.fuzz.fuzz_case import FUZZ_SEED, derive_seed, flip_bit, fuzz, rand_bytes
 
 MESSAGE = b"fuzz-me"
 
@@ -153,28 +154,38 @@ class FuzzVerifyTest(unittest.TestCase):
     self.assertFalse(shrincs.shrincs_verify(message, sig, b"", self.pk))
 
 
+SIGN_DEPTHS: dict[int, tuple[int, ...]] = {
+  shrincs.FXMSS_SHAPE_UNBALANCED: (1, 2, 3, 8, 17, 64, 128, 255),
+  shrincs.FXMSS_SHAPE_BALANCED: (1, 2, 3, 6, 8),
+}
+
+def stateful_capacity(shape: int, depth: int) -> int:
+  if depth == 0:
+    return 0
+  return depth + 1 if shape == shrincs.FXMSS_SHAPE_UNBALANCED else 2**depth
+
 class FuzzSignTest(unittest.TestCase):
   keys: list[tuple[bytes, bytes, int]]
 
+  # Pre-generate a bunch of keypairs of different stateful structures.
   @classmethod
   def setUpClass(cls):
-    unbalanced_keypair = shrincs.shrincs_keygen(b"\xf1" * 48, bytes([shrincs.FXMSS_SHAPE_UNBALANCED, 3]))
-    balanced_keypair = shrincs.shrincs_keygen(b"\xf2" * 48, bytes([shrincs.FXMSS_SHAPE_BALANCED, 3]))
-    assert not isinstance(unbalanced_keypair, shrincs.Err), unbalanced_keypair
-    assert not isinstance(balanced_keypair, shrincs.Err), balanced_keypair
-    ub_sk, ub_pk = unbalanced_keypair
-    bal_sk, bal_pk = balanced_keypair
-    cls.keys = [
-      (ub_sk, ub_pk, 4),
-      (bal_sk, bal_pk, 8)
-    ]
+    rng = random.Random(derive_seed(FUZZ_SEED, cls.__name__))
+    keys = []
+    for shape, depths in SIGN_DEPTHS.items():
+      for depth in depths:
+        keypair = shrincs.shrincs_keygen(rand_bytes(rng, 48), bytes([shape, depth]))
+        assert not isinstance(keypair, shrincs.Err), keypair
+        sk, pk = keypair
+        keys.append((sk, pk, stateful_capacity(shape, depth)))
+    cls.keys = keys
 
-  # On a genuine key of either tree shape, any 64-bit counter within the
-  # tree's stateful capacity must yield a stateful signature which verifies.
-  @fuzz(cases=12)
+  # On a genuine key drawn from the pool, any counter within the tree's
+  # stateful capacity must yield a stateful signature which verifies.
+  @fuzz(cases=13)
   def test_sign_with_random_state_counter_always_verifies(self, rng, case):
     sk, pk, capacity = self.keys[case % len(self.keys)]
-    state_ctr = rng.randrange(0, capacity)
+    state_ctr = rng.randrange(capacity)
     opt_rand = rng.choice([None, rand_bytes(rng, 16)])
     sig = shrincs.shrincs_sign(MESSAGE, b"", sk, state_ctr, opt_rand)
     assert not isinstance(sig, shrincs.Err), sig
@@ -183,7 +194,7 @@ class FuzzSignTest(unittest.TestCase):
 
   # Counters beyond the tree's capacity, on either tree shape, must fall back
   # to the stateless path.
-  @fuzz(cases=6)
+  @fuzz(cases=13)
   def test_sign_beyond_capacity_falls_back_to_stateless(self, rng, case):
     sk, pk, capacity = self.keys[case % len(self.keys)]
     state_ctr = rng.choice([None, rng.randrange(capacity, 2**64)])
