@@ -2,9 +2,11 @@ PYTHON       ?= python3
 MYPY         ?= mypy
 MYPY_TARGETS ?= impl tests
 
-.PHONY: all test mypy template vectors clean
+.PHONY: all test lint fuzz template vectors clean
 
-all: test mypy template vectors
+all: test lint template vectors
+
+test: fuzz
 
 fuzz:
 	./run_tests.sh fuzz
