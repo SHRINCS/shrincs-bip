@@ -26,4 +26,4 @@ if [[ -n ${1-} && $1 != -* ]]; then
   exit 2
 fi
 
-exec python3 -m unittest discover -s "$start" -t . "$@"
+exec "${PYTHON:-python3}" -m unittest discover -s "$start" -t . "$@"

@@ -1,7 +1,7 @@
 from random import randbytes
 from typing import Protocol, get_args, get_type_hints
 from shrincs import Err, shrincs_sign, shrincs_keygen, shrincs_verify
-from shrincs import FXMSS_SHAPE_UNBALANCED, FXMSS_SHAPE_BALANCED, FXMSS_HEIGHT
+from shrincs import FXMSS_SHAPE_UNBALANCED, FXMSS_SHAPE_BALANCED
 from shrincs import LEN, UINT, SHRINCS_SL_SIGNATURE_SIZE, SPHX_SIGNATURE_SIZE
 from shrincs import wots_c_chain_iter, wots_tw_chain_iter
 from shrincs import WotsTwHash, WotsTwPrf, WotsTwPk, XmssTree
