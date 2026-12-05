@@ -75,7 +75,7 @@ In the procedures below, "fail" means script execution MUST fail and terminate i
 #* Let <code>sigops_cost</code> be the sigops cost returned by the verify algorithm.
 # Decrement the sigops budget by <code>sigops_cost</code> and fail if this budget falls below zero.
 # If not <code>ok</code>, fail.
-# Push <code>0x01</code> and continue.
+# Push <code>0x01</code>.
 
 ====OP_CHECKSIGVERIFY====
 
@@ -96,7 +96,7 @@ In the procedures below, "fail" means script execution MUST fail and terminate i
 #* Let <code>sigops_cost</code> be the sigops cost returned by the verify algorithm.
 # Decrement the sigops budget by <code>sigops_cost</code> and fail if this budget falls below zero.
 # If not <code>ok</code>, fail.
-# Push <code>n + 1</code> and continue.
+# Push <code>n + 1</code>.
 
 As with Tapscript version 0xc0 the sigops <code>OP_CHECKMULTISIG</code> and <code>OP_CHECKMULTISIGVERIFY</code> are disabled in Tapscript version 0xc2. These disabled opcodes behave in the same way as <code>OP_RETURN</code>: fail and terminate the script immediately when executed. They are ignored when found in an unexecuted branch of the script.
 
