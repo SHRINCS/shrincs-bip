@@ -2627,7 +2627,7 @@ def fors_pubkey_from_sig(
 
 ### SLH-DSA
 
-The stateless signing path of SHRINCS uses the _StateLess Hash-based Digital Signature Algorithm_ (SLH-DSA) defined in FIPS-205[^slhdsa] with a non-standard parameter set.
+The stateless signing path of SHRINCS uses the _StateLess Hash-based Digital Signature Algorithm_ (SLH-DSA) defined in FIPS-205[^slhdsa] with a non-standard parameter set (see [Relation to SLH-DSA](#relation-to-slh-dsa)).
 
 SLH-DSA is built out of the WOTS-TW, XMSS, and FORS subschemes already defined earlier in this document.
 In SLH-DSA, the signer uses a hypertree of XMSS trees to sign one of many possible FORS keypairs, which then signs the actual message.
