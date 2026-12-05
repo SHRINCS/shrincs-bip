@@ -87,7 +87,7 @@ In the procedures below, "fail" means script execution MUST fail and terminate i
 # Pop three elements <code>pubkey</code>, then <code>n</code>, then <code>signature</code> from the stack.
 #* If fewer than three elements are on the stack, the script MUST fail and terminate immediately.
 # If <code>pubkey</code> is empty, fail.
-# If <code>n</code> is not a valid CScriptNum of at most 4 bytes, fail.
+# If <code>n</code> is larger than 4 bytes, the script MUST fail and terminate immediately.
 # If <code>signature</code> is empty, push <code>n</code> and continue.
 # Let <code>flag</code> be the first byte of <code>pubkey</code>, and <code>pubkey_data</code> be the remainder.
 # If <code>flag</code> is reserved (i.e. not a defined scheme flag), push <code>n + 1</code> and continue.
