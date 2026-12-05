@@ -125,6 +125,14 @@ The below table may be updated as new signature scheme flags are defined.
 
 As in Tapscript leaf version 0xc0, a common signature message and tapscript message extension are computed as specified in BIP 341<ref>https://github.com/bitcoin/bips/blob/master/bip-0341.mediawiki#common-signature-message</ref> and BIP 342<ref>https://github.com/bitcoin/bips/blob/master/bip-0342.mediawiki#user-content-Common_Signature_Message_Extension</ref>.
 
+The message to be signed is computed as:
+
+<pre>
+hash_TapSighash(0x00 || SigMsg(hash_type, 1) || ext)
+</pre>
+
+The tagged hash uses the tag <code>TapSighash</code>, the sighash epoch is <code>0x00</code>, and ''ext_flag'' is 1. Each signature scheme BIP MUST specify how ''hash_type'' is determined.
+
 Within Tapscript CHECKSIGMUX, the ''key_version'' field of the Tapscript message extension is set to the scheme flag byte of the public key being verified against.
 
 Additional domain separation between Tapscript leaf versions 0xc0 and 0xc2 is not required: The leaf version is committed to by the tapleaf hash, both in the output Merkle commitment and in the ''tapleaf_hash'' field of the common signature message extension. Signatures produced for a 0xc2 leaf therefore cannot be replayed against a 0xc0 leaf of the same script tree, or vice versa, and both leaf versions may safely coexist in the same script tree.
@@ -135,6 +143,7 @@ Future BIPs defining new scheme flags MUST AT MINIMUM specify:
 
 * '''Description''' - Name and description of the signature scheme and links to the reference documents and scheme specification.
 * '''Flag byte''' - The constant value assigned to the scheme's flag byte.
+* '''Hash type''' - How ''hash_type'' is determined for the signature message (see "Signature Message").
 * '''Verification procedure''' - Complete algorithm for verification of signatures. Must return success only for valid ''(signature, pubkey, message)'' tuples.
 ** The verification algorithm must return a positive integer sigops cost to charge against the sigops budget for signature operations (see "Resource Limits"). The sigops cost may be computed based on the actual signature and pubkey being checked. The sigops cost returned for an invalid signature must also be greater than zero. Sigops costs must be <b>a pure function of the signature, pubkey, and message</b>.
 * '''Activation Parameters''' - Specifying an activation mechanism and parameters which determine at which block height the flag byte is enforced.
