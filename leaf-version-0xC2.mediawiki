@@ -18,7 +18,7 @@
 
 ===Abstract===
 
-This BIP defines Tapscript CHECKSIG Multiplexer (CHECKSIGMUX) with leaf version 0xc2, a dialect of Tapscript that enables scripts to verify signatures from an extensible collection of digital signature schemes by redefining Tapscript's signature verification opcodes (sigops). Public keys are prefixed in scripts with a one-byte scheme flag that identifies the signature scheme and the verification algorithm to use for signature operations involving that key. Signature verification against a public key prefixed by a reserved flag byte succeeds unconditionally, providing an upgrade path for other digital signature schemes in the future. Requirements are specified for future BIPs defining new candidate schemes. Importantly, Tapscript CHECKSIGMUX also modifies resource limits relative to Tapscript leaf version 0xc0, such as the maximum stack element size and the sigops budget accounting mechanism. A discussion of relevant trade-offs and justifications for these design choices is provided.
+This BIP defines Tapscript CHECKSIG Multiplexer (CHECKSIGMUX) with leaf version 0xc2, a dialect of Tapscript that enables scripts to verify signatures from an extensible collection of digital signature schemes by redefining Tapscript's signature verification opcodes (sigops). Public keys are prefixed in scripts with a one-byte scheme flag that identifies the signature scheme and the verification algorithm to use for signature operations involving that key. Signature verification against a public key prefixed by a reserved flag byte succeeds unconditionally, providing an upgrade path for other digital signature schemes in the future. Requirements are specified for future BIPs defining new candidate schemes. Importantly, Tapscript leaf version 0xc2 also modifies resource limits relative to Tapscript leaf version 0xc0, such as the maximum stack element size and the sigops budget accounting mechanism. A discussion of relevant trade-offs and justifications for these design choices is provided.
 
 ==Motivation==
 
@@ -125,7 +125,7 @@ The below table may be updated as new signature scheme flags are defined.
 
 As in Tapscript leaf version 0xc0, a common signature message and tapscript message extension are computed as specified in BIP 341<ref>https://github.com/bitcoin/bips/blob/master/bip-0341.mediawiki#common-signature-message</ref> and BIP 342<ref>https://github.com/bitcoin/bips/blob/master/bip-0342.mediawiki#user-content-Common_Signature_Message_Extension</ref>.
 
-Within Tapscript CHECKSIGMUX, the ''key_version'' field of the Tapscript message extension is set to the scheme flag byte of the public key being verified against.
+Within Tapscript leaf version 0xc2, the ''key_version'' field of the Tapscript message extension is set to the scheme flag byte of the public key being verified against.
 
 Additional domain separation between Tapscript leaf versions 0xc0 and 0xc2 is not required: The leaf version is committed to by the tapleaf hash, both in the output Merkle commitment and in the ''tapleaf_hash'' field of the common signature message extension. Signatures produced for a 0xc2 leaf therefore cannot be replayed against a 0xc0 leaf of the same script tree, or vice versa, and both leaf versions may safely coexist in the same script tree.
 
@@ -163,7 +163,7 @@ Note the precise semantics of sigops debiting differ from Tapscript 0xc0:
 ** The sigops debit amount is a static constant (50).
 ** The sigops budget is debited for <b>every</b> sigop executed on a non-empty signature.
 ** The sigops budget is debited and bound-checked <b>before</b> any Schnorr verification is executed.
-* In Tapscript CHECKSIGMUX:
+* In leaf version 0xc2:
 ** The sigops debit amount is computed deterministically during verification.
 ** The sigops budget is debited only for non-empty signatures <b>from pubkeys with defined scheme flags</b>.
 ** The sigops budget is debited and bound-checked <b>after</b> the verification algorithm is executed (so that the cost can be dynamic), but <b>before</b> pushing any results to the stack.
