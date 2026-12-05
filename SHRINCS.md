@@ -1271,6 +1271,8 @@ chain, with the hash index set to that step.
 
 This function is only used in the stateless path, and by both the signer and the verifier.
 
+Corresponds to SLH-DSA Algorithm 5[^slhdsa].
+
 ```py
 def wots_tw_chain_iter(
     node: Bytes[16],
@@ -1451,6 +1453,8 @@ keypair at `keypair_index` in the XMSS tree at `layer` and `tree_address`.
 
 This function is only used in the stateless path, and only by the signer.
 
+Corresponds to SLH-DSA Algorithm 6[^slhdsa].
+
 ```py
 def wots_tw_pubkey_gen(
     sk_seed: Bytes[16],
@@ -1488,6 +1492,8 @@ keypair at `keypair_index` in the XMSS tree at `layer` and `tree_address`.
   - a `WOTS_TW_CHAINS_SIZE`-byte signature.
 
 This function is only used in the stateless path, and only by the signer.
+
+Corresponds to SLH-DSA Algorithm 7[^slhdsa].
 
 ```py
 def wots_tw_sign(
@@ -1527,6 +1533,8 @@ The WOTS-TW verification function. Recovers a WOTS-TW public key from a `signatu
   - a 16-byte hash representing the WOTS-TW public key.
 
 This function is only used in the stateless path, and by both the signer and the verifier.
+
+Corresponds to SLH-DSA Algorithm 8[^slhdsa].
 
 ```py
 def wots_tw_pubkey_from_sig(
@@ -1890,6 +1898,8 @@ The XMSS internal node computation function. Recursively computes the XMSS node 
 
 This function is only used in the stateless path, and only by the signer.
 
+Corresponds to SLH-DSA Algorithm 9[^slhdsa].
+
 ```py
 def xmss_node(
     sk_seed: Bytes[16],
@@ -1934,6 +1944,8 @@ appends the Merkle authentication path to form an XMSS signature, in the XMSS tr
 
 This function is only used in the stateless path, and only by the signer.
 
+Corresponds to SLH-DSA Algorithm 10[^slhdsa].
+
 ```py
 def xmss_sign(
     message: Bytes[16],
@@ -1973,6 +1985,8 @@ at leaf `keypair_index`, in the XMSS tree at `layer` and `tree_address`.
   - a 16-byte XMSS root node hash.
 
 This function is only used in the stateless path, and by both the signer and the verifier.
+
+Corresponds to SLH-DSA Algorithm 11[^slhdsa].
 
 ```py
 def xmss_pubkey_from_sig(
@@ -2036,6 +2050,8 @@ The hypertree signing function. Signs a 16-byte `message` through a hypertree of
 
 This function is only used in the stateless path, and only by the signer.
 
+Corresponds to SLH-DSA Algorithm 12[^slhdsa].
+
 ```py
 def hypertree_sign(
     message: Bytes[16],
@@ -2074,6 +2090,8 @@ it against `sl_root`.
   - a boolean indicating if the signature is valid.
 
 This function is only used in the stateless path, and only by the verifier.
+
+Corresponds to SLH-DSA Algorithm 13[^slhdsa].
 
 ```py
 def hypertree_verify(
@@ -2455,6 +2473,8 @@ This function is only used in the stateless path, and only by the signer.
 Note the `node_index` of a FORS leaf or node is _indexed across the entire forest,_ not just
 within a single tree. The index of leaf `l` in tree `t` is `t * 2**SPHX_FORS_HEIGHT + l`.
 
+Corresponds to SLH-DSA Algorithm 14[^slhdsa].
+
 ```py
 def fors_sk_gen(
     sk_seed: Bytes[16],
@@ -2493,6 +2513,8 @@ This function is only used in the stateless path, and only by the signer.
 Note the `node_index` of a FORS leaf or node is _indexed across the entire forest,_ not just
 within a single tree. The index of node `l` in tree `t` at height `h` is
 `t * 2**(SPHX_FORS_HEIGHT - h) + l`.
+
+Corresponds to SLH-DSA Algorithm 15[^slhdsa].
 
 ```py
 def fors_node(
@@ -2544,6 +2566,8 @@ at `keypair_index` in the XMSS tree at `layer` and `tree_address`.
 
 This function is only used in the stateless path, and only by the signer.
 
+Corresponds to SLH-DSA Algorithm 16[^slhdsa].
+
 ```py
 def fors_sign(
     message_digest: Bytes[FORS_DIGEST_SIZE],
@@ -2586,6 +2610,8 @@ The FORS verification function. Recovers a FORS public key from a `signature` on
   - a 16-byte hash of the FORS public key.
 
 This function is only used in the stateless path, and by both the signer and the verifier.
+
+Corresponds to SLH-DSA Algorithm 17[^slhdsa].
 
 ```py
 def fors_pubkey_from_sig(
@@ -2714,6 +2740,8 @@ hypertree signature, all concatenated together.
 
 This function is only used in the stateless path, and only by the signer.
 
+Corresponds to SLH-DSA Algorithm 22[^slhdsa].
+
 ```py
 def slh_dsa_sign(
     message: bytes,
@@ -2761,6 +2789,8 @@ The SLH-DSA verification function. Recovers the root-tree root from a `signature
   - a boolean indicating if the signature is valid.
 
 This function is only used in the stateless path, and only by the verifier.
+
+Corresponds to SLH-DSA Algorithm 24[^slhdsa].
 
 ```py
 def slh_dsa_verify(
