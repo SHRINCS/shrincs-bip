@@ -10,7 +10,7 @@
   Status: Draft
   Type: Specification
   Assigned: ?
-  License: CC0-1.0 or MIT
+  License: CC0-1.0 OR MIT
 ```
 
 ## Abstract
