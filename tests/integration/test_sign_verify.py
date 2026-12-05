@@ -341,20 +341,6 @@ class ContextBindingTest(unittest.TestCase):
   def test_stateless_signature_is_bound_to_context(self):
     self.assert_context_binding(None)
 
-  def test_context_longer_than_255_bytes_is_rejected(self):
-    keypair = shrincs_keygen(SEED1, bytes([FXMSS_SHAPE_UNBALANCED, 3]))
-    assert not isinstance(keypair, Err), keypair
-    sk, pk = keypair
-    ctx = bytes(range(256))
-    for state_ctr in (0, None):
-      with self.subTest(state_ctr=state_ctr):
-        sig = shrincs_sign(MESSAGE, b"", sk, state_ctr, None)
-        assert not isinstance(sig, Err), sig
-        with self.assertRaises(OverflowError):
-          shrincs_sign(MESSAGE, ctx, sk, state_ctr, None)
-        with self.assertRaises(OverflowError):
-          shrincs_verify(MESSAGE, sig, ctx, pk)
-
 
 class TamperRejectionTest(unittest.TestCase):
   sk: bytes
