@@ -37,9 +37,13 @@ SEED2 = bytes.fromhex(
   "c917bbaee87a36ccaa4ca1e096050b92"
 )
 
-def flip_byte(data: bytes, index: int) -> bytes:
+def flip_bit(data: bytes, index: int) -> bytes:
+  """
+  Return a copy of `data` with the bit at index `index` flipped, counting bits
+  from the most significant bit of the first byte.
+  """
   mutated = bytearray(data)
-  mutated[index] ^= 0x01
+  mutated[index // 8] ^= 0x80 >> (index % 8)
   return bytes(mutated)
 
 
@@ -154,10 +158,10 @@ class ExclusiveOwnershipTest(unittest.TestCase):
     self.assertTrue(shrincs_verify(MESSAGE, sl_sig, b"", pk))
 
     # Mutated sf_root
-    self.assertFalse(shrincs_verify(MESSAGE, sl_sig, b"", flip_byte(pk, 40)))
+    self.assertFalse(shrincs_verify(MESSAGE, sl_sig, b"", flip_bit(pk, 8 * 40 + 3)))
 
     # Mutated sl_root
-    self.assertFalse(shrincs_verify(MESSAGE, sf_sig, b"", flip_byte(pk, 24)))
+    self.assertFalse(shrincs_verify(MESSAGE, sf_sig, b"", flip_bit(pk, 8 * 24 + 2)))
 
 
 class StatefulSigningTest(unittest.TestCase):
@@ -297,9 +301,9 @@ class LongMessageTest(unittest.TestCase):
     sig = shrincs_sign(LONG_MESSAGE, b"", sk, 0, None)
     assert not isinstance(sig, Err), sig
     self.assertTrue(shrincs_verify(LONG_MESSAGE, sig, b"", pk))
-    self.assertFalse(shrincs_verify(flip_byte(LONG_MESSAGE, 0), sig, b"", pk))
+    self.assertFalse(shrincs_verify(flip_bit(LONG_MESSAGE, 0), sig, b"", pk))
     self.assertFalse(
-      shrincs_verify(flip_byte(LONG_MESSAGE, len(LONG_MESSAGE) - 1), sig, b"", pk)
+      shrincs_verify(flip_bit(LONG_MESSAGE, 8 * len(LONG_MESSAGE) - 1), sig, b"", pk)
     )
 
   def test_stateless_signature_verifies(self):
@@ -313,7 +317,7 @@ class LongMessageTest(unittest.TestCase):
     self.assertTrue(shrincs_verify(LONG_MESSAGE, sig, b"", pk))
     self.assertFalse(
       shrincs_verify(
-        flip_byte(LONG_MESSAGE, len(LONG_MESSAGE) - 1), sig, b"", pk
+        flip_bit(LONG_MESSAGE, 8 * len(LONG_MESSAGE) - 1), sig, b"", pk
       )
     )
 
@@ -379,16 +383,16 @@ class TamperRejectionTest(unittest.TestCase):
 
   def test_tampered_signature_rejected(self):
     for kind, sig in self.signatures():
-      for index in (0, 1, len(sig) // 2, len(sig) - 1):
+      for index in (0, 1, 189, 8*len(sig) // 2, 8*len(sig) - 1):
         with self.subTest(kind=kind, sig_index=index):
-          self.assertFalse(shrincs_verify(MESSAGE, flip_byte(sig, index), b"", self.pk))
+          self.assertFalse(shrincs_verify(MESSAGE, flip_bit(sig, index), b"", self.pk))
 
   def test_tampered_pubkey_rejected(self):
     for kind, sig in self.signatures():
-      for index in (0, 24, 47):
+      for index in (0, 24, 47, 183, 299):
         with self.subTest(kind=kind, pk_index=index):
           self.assertFalse(
-            shrincs_verify(MESSAGE, sig, b"", flip_byte(self.pk, index))
+            shrincs_verify(MESSAGE, sig, b"", flip_bit(self.pk, index))
           )
 
   def test_tampered_message_rejected(self):
@@ -396,7 +400,7 @@ class TamperRejectionTest(unittest.TestCase):
       for index in (0, len(MESSAGE) - 1):
         with self.subTest(kind=kind, message_index=index):
           self.assertFalse(
-            shrincs_verify(flip_byte(MESSAGE, index), sig, b"", self.pk)
+            shrincs_verify(flip_bit(MESSAGE, index), sig, b"", self.pk)
           )
 
 
