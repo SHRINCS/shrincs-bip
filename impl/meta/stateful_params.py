@@ -167,6 +167,82 @@ class StatefulParameterSet:
     """SHA256 compressions to generate a stateful key with BXMSS at `depth`."""
     return 2**depth * self.wots_keygen_cost() + (2**depth - 1)
 
+  def leaf_sign_compressions(self) -> int:
+    """
+    Average SHA256 compressions to sign with one WOTS+C leaf, excluding all tree
+    work: the naive signing cost of a tree with no other leaves to regenerate and
+    no merkle nodes to combine.
+    """
+    return self.bxmss_sign_compressions(0)
+
+  def uxmss_cache_size(self, depth: int) -> int:
+    """
+    Byte size of the UXMSS cache at `depth`: one 16-byte WOTS+C public key per
+    leaf, `depth + 1` leaves in total.
+    """
+    return (depth + 1) * 16
+
+  def uxmss_sign_cached_compressions_min(self) -> int:
+    """
+    Average SHA256 compressions to sign with the UXMSS cache at one of the two
+    deepest leaves, the cheapest position: their authentication paths are read
+    from the cache as they are.
+    """
+    return self.leaf_sign_compressions()
+
+  def uxmss_sign_cached_compressions_max(self, depth: int) -> int:
+    """
+    Average SHA256 compressions to sign with the UXMSS cache at the highest leaf
+    of a tree of `depth`, the most expensive position. Recombining the spine
+    sibling from cached leaves costs `depth - k` calls to H for the leaf at depth `k`.
+    """
+    return self.leaf_sign_compressions() + depth - 1
+
+  def uxmss_sign_cached_compressions_avg(self, depth: int) -> int:
+    """
+    Average SHA256 compressions to sign with the UXMSS cache at `depth`:
+    `uxmss_sign_compressions` without regenerating the other leaves.
+    """
+    return self.uxmss_sign_compressions(depth) - depth * self.wots_keygen_cost()
+
+  def bds_state_size(self, depth: int, bds_k: int) -> int:
+    """
+    Byte size of the BDS traversal state for BXMSS at `depth`: the authentication
+    path, keep (at most `depth // 2` nodes), retain (`2**bds_k - bds_k - 1` nodes),
+    and one completed node plus a stack of partial results across the
+    `depth - bds_k` treehash instances. For `bds_k < depth` this sum equals the
+    closed form `3*depth + depth//2 - 3*bds_k - 2 + 2**bds_k`.
+    """
+    nodes = (depth + depth // 2 + (2**bds_k - bds_k - 1)
+             + max(0, depth - bds_k) + max(0, depth - bds_k - 1))
+    return nodes * 16
+
+  def bds_sign_compressions(self, depth: int, bds_k: int) -> int:
+    """
+    Average SHA256 compressions to sign with BXMSS at `depth` using BDS traversal:
+    signing with one WOTS+C leaf, plus one state update, averaged over the
+    `2**depth` signatures of the key.
+
+    A single update computes at most `(depth - bds_k)/2 + 1` leaves and
+    `3*(depth - bds_k - 1)/2 + 1` calls to H, and the average update fewer.
+    """
+    # After every even counter the signing leaf is regenerated as a path node,
+    # and after every odd counter but the last, a left node is combined with H.
+    leaves = 2**(depth - 1)
+    hashes = 2**(depth - 1) - 1
+
+    # The treehash instance of layer j builds every right node of that layer
+    # from index 5 onward, each from 2**j leaves with 2**j - 1 calls to H.
+    for j in range(depth - bds_k):
+      right_nodes = 2**(depth - j - 1) - 2
+      leaves += right_nodes * 2**j
+      hashes += right_nodes * (2**j - 1)
+
+    return round(
+      + self.leaf_sign_compressions()
+      + (leaves * self.wots_keygen_cost() + hashes) / 2**depth
+    )
+
   def wots_checksum_chains_hypothetical(self) -> int:
     """
     Number of chains a naive WOTS-TW-style checksum would need for this WOTS+C

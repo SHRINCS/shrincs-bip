@@ -224,6 +224,9 @@ class StatelessParameterSet:
       "keygen": keygen,
       "sig_size": sl_sig_size,
       "verify_per_byte_max": round(verify_max / sl_sig_size, 3),
+      "xmss_sign_avg": xmss_sign_avg,
+      "xmss_leaf_regen": (2**xmss_height - 1) * wots_keygen,
+      "xmss_leaf_cache_size": 2**xmss_height * 16,
     }
     return cache
 
@@ -258,6 +261,34 @@ class StatelessParameterSet:
     (i.e. max verify compressions / sig size)
     """
     return self._metrics()["verify_per_byte_max"]
+
+  def xmss_sign_compressions_avg(self):
+    """The average number of SHA256 compressions needed to sign with one XMSS tree."""
+    return round(self._metrics()["xmss_sign_avg"])
+
+  def xmss_leaf_cache_size(self):
+    """
+    The size in bytes of the leaf cache of one XMSS tree:
+    a 16-byte WOTS-TW public key per leaf.
+    """
+    return self._metrics()["xmss_leaf_cache_size"]
+
+  def xmss_sign_cached_compressions_avg(self):
+    """
+    The average number of SHA256 compressions needed to sign with one XMSS tree
+    whose leaves are cached. The cache removes regenerating the other leaves,
+    leaving WOTS-TW signing and the internal nodes recomputed from the cached leaves.
+    """
+    metrics = self._metrics()
+    return round(metrics["xmss_sign_avg"] - metrics["xmss_leaf_regen"])
+
+  def sign_cached_compressions_avg(self):
+    """
+    The average number of SHA256 compressions needed for signing when the
+    leaves of the top-layer XMSS tree are cached.
+    """
+    metrics = self._metrics()
+    return metrics["sign_avg"] - metrics["xmss_leaf_regen"]
 
 
 
