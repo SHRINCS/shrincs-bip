@@ -294,7 +294,7 @@ Verification of a maximum-depth stateful signature requires <!-- CONST START STA
 A stateless signature requires at most <!-- CONST START STATELESS_VERIFY_COMPRESSIONS_MAX -->2792<!-- CONST END STATELESS_VERIFY_COMPRESSIONS_MAX --> SHA256 compressions, approximately <!-- CONST START STATEFUL_VERIFY_SPEED_RATIO -->5.49<!-- CONST END STATEFUL_VERIFY_SPEED_RATIO --> times as many.
 
 However, relying solely on stateful signatures would be unsafe.
-If a signer loses her state, or if the signer simply cannot safely manage state in the first place - perhaps there is no robust storage media available - then a purely stateful keypair would be unusable.
+If a signer loses her state, or if the signer simply cannot safely manage state in the first place, then a purely stateful keypair would be unusable.
 
 Relying solely on stateless signatures would also be problematic.
 Their enormous size would handicap the network's throughput, and with no stateful release-valve to reduce block space demand pressure, the cost of on-chain transactions may quickly become prohibitive for users.
