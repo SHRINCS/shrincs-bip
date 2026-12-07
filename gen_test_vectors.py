@@ -135,8 +135,7 @@ SIGNATURES_VALID_TEST_VEC_INPUTS = [
     opt_rand=None
   ),
 
-  # UXMSS depth 255, 65th leaf: index 1 at depth 65, so verification climbs
-  # more levels than a 64-bit leaf index has bits
+  # UXMSS depth 255, 65th leaf: index 1 at depth 65, exceeding FXMSS_INDEX_BITS.
   SignVectorInput(
     message=b"hello",
     ctx=b"",
