@@ -341,9 +341,7 @@ Assuming an extremely well-optimized and highly-parallel GPU implementation of W
 Only after generating a suitable number of these WOTS+C keys can SHRINCS key-generation be completed.
 
 Let's be optimistic and assume this high-speed signer allocates one minute for stateful key generation.
-She would produce about 115 million WOTS+C keys.
-She spends an extra tenth of a second computing the merkle root of all these WOTS+C leafs.
-Her FXMSS signature budget would be about 115,000,000.
+It would produce about 115 million WOTS+C keys and spend an extra tenth of a second computing the Merkle root over those leaves, yielding an FXMSS signature budget of about 115 million.
 
 For the average consumer Bitcoin wallet, this is far more signatures than would ever be needed.
 
