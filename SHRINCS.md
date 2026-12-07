@@ -10,7 +10,7 @@
   Status: Draft
   Type: Specification
   Assigned: ?
-  License: CC0-1.0 or MIT
+  License: CC0-1.0 OR MIT
 ```
 
 ## Abstract
@@ -99,7 +99,7 @@ The exact correspondence between parameters common between this document and FIP
 ## Performance
 
 SHRINCS performance during key generation, signing, and verification is dominated by hash function calls.
-The tables below therefore report SHA-256 compression counts computed by [`impl/meta`](./impl/meta).
+The tables below therefore report SHA-256 compression counts.
 The signing and verification counts assume a 32-byte caller-supplied message and an empty context.
 Actual runtimes depend on the implementation, including its use of SHA-256 hardware acceleration.[^sha_ni_bench]
 
@@ -464,7 +464,7 @@ This aligns with the SHA-256 block size, so that `pk_seed` can be absorbed into 
 ### Value Types
 
 A function signature states the size of each value it takes and returns, in the notation below.
-`impl/shrincs.py` declares that notation as [`typing.Annotated`](https://docs.python.org/3/library/typing.html#typing.Annotated) metadata, so that it can be checked mechanically.
+`shrincs.py` declares that notation as [`typing.Annotated`](https://docs.python.org/3/library/typing.html#typing.Annotated) metadata, so that it can be checked mechanically.
 They are inert in the implementation, and the sizes they state are requirements on any implementation.
 
 - `Bytes[n]` is a byte string of exactly `n` bytes.
@@ -563,7 +563,7 @@ def xor(s1: bytes, s2: bytes) -> bytes:
 Decomposes the bytes `x` into `out_len` groups of `b` bits which are each
 parsed as an integer in the range `[0, 2**b)`. The leading `out_len * b` bits
 of `x` are parsed. If `x` is shorter than `out_len * b` bits, the missing
-trailing bits are treated as zero. Requires `b >= 0` and `out_len >= 0`.
+trailing bits are treated as zero. Requires `b > 0` and `out_len > 0`.
 
 This version is equivalent to SLH-DSA Algorithm 4[^slhdsa] when `x`
 contains at least `out_len * b` bits.
@@ -575,8 +575,8 @@ the same way.
 
 ```py
 def base_2b(x: bytes, b: int, out_len: int) -> list[int]:
-  assert b >= 0
-  assert out_len >= 0
+  assert b > 0
+  assert out_len > 0
 
   baseb = [0] * out_len # output array
   j = 0                 # counts the bytes read from the input x.
@@ -810,11 +810,11 @@ class FxmssTree(Address):
 The following figures show, for each `ADRS` type, how the 22-byte address is laid out: the common leading fields (`layer` and `tree_address` for stateless types, `node_height` and `node_index` for stateful types) and the `type` field, followed by the type-specific interpretation of the 12-byte `payload`.
 Field widths are drawn proportional to their byte sizes, with byte offsets along the top.
 
-<img src="img/adrs-stateless.svg">
+<img src="img/adrs-stateless.svg" alt="Stateless ADRS types">
 
 <sup>Stateless (`SL_*`) `ADRS` types, used along the SLH-DSA hypertree signing path.</sup>
 
-<img src="img/adrs-stateful.svg">
+<img src="img/adrs-stateful.svg" alt="Stateful ADRS types">
 
 <sup>Stateful (`SF_*`) `ADRS` types, used along the FXMSS signing path.</sup>
 
@@ -1232,7 +1232,7 @@ To sign, the key holder maps an approved message to a set of integers which each
 The verifier maps the message to those same integers as the signer did, and finishes computing the hash chains.
 If the signer revealed the correct nodes, then the verifier will have recomputed the same hash chain tips that compose the signer's public key.
 
-<img src="img/wots-diagram-generic.svg">
+<img src="img/wots-diagram-generic.svg" alt="Simplified WOTS example with four hash chains of length four">
 
 <sup>This diagram illustrates a simplified example of WOTS, using 4 hash chains of length 4 to sign an 8-bit message.</sup>
 
@@ -1268,6 +1268,8 @@ chain, with the hash index set to that step.
   - a 16-byte hash at index `stop`.
 
 This function is only used in the stateless path, and by both the signer and the verifier.
+
+Corresponds to SLH-DSA Algorithm 5[^slhdsa].
 
 ```py
 def wots_tw_chain_iter(
@@ -1449,6 +1451,8 @@ keypair at `keypair_index` in the XMSS tree at `layer` and `tree_address`.
 
 This function is only used in the stateless path, and only by the signer.
 
+Corresponds to SLH-DSA Algorithm 6[^slhdsa].
+
 ```py
 def wots_tw_pubkey_gen(
     sk_seed: Bytes[16],
@@ -1486,6 +1490,8 @@ keypair at `keypair_index` in the XMSS tree at `layer` and `tree_address`.
   - a `WOTS_TW_CHAINS_SIZE`-byte signature.
 
 This function is only used in the stateless path, and only by the signer.
+
+Corresponds to SLH-DSA Algorithm 7[^slhdsa].
 
 ```py
 def wots_tw_sign(
@@ -1525,6 +1531,8 @@ The WOTS-TW verification function. Recovers a WOTS-TW public key from a `signatu
   - a 16-byte hash representing the WOTS-TW public key.
 
 This function is only used in the stateless path, and by both the signer and the verifier.
+
+Corresponds to SLH-DSA Algorithm 8[^slhdsa].
 
 ```py
 def wots_tw_pubkey_from_sig(
@@ -1888,6 +1896,8 @@ The XMSS internal node computation function. Recursively computes the XMSS node 
 
 This function is only used in the stateless path, and only by the signer.
 
+Corresponds to SLH-DSA Algorithm 9[^slhdsa].
+
 ```py
 def xmss_node(
     sk_seed: Bytes[16],
@@ -1932,6 +1942,8 @@ appends the Merkle authentication path to form an XMSS signature, in the XMSS tr
 
 This function is only used in the stateless path, and only by the signer.
 
+Corresponds to SLH-DSA Algorithm 10[^slhdsa].
+
 ```py
 def xmss_sign(
     message: Bytes[16],
@@ -1972,6 +1984,8 @@ at leaf `keypair_index`, in the XMSS tree at `layer` and `tree_address`.
 
 This function is only used in the stateless path, and by both the signer and the verifier.
 
+Corresponds to SLH-DSA Algorithm 11[^slhdsa].
+
 ```py
 def xmss_pubkey_from_sig(
     keypair_index: UInt32,
@@ -2010,11 +2024,11 @@ Because each XMSS tree is generated deterministically from a seed, the signer do
 The signer can _just-in-time_ generate the XMSS trees that will be used for a specific signature, and thereafter those trees can be discarded from memory.
 This diagram shows a simplified example with three layers of XMSS trees with height 2.
 
-<img src="img/hypertree.svg">
+<img src="img/hypertree.svg" alt="Example of a three-layer hypertree of XMSS trees">
 
 A hypertree signature is simply a chain of `SPHX_LAYER_COUNT` XMSS signatures, starting from the bottom-layer which signs a given 16-byte message.
 
-<img src="img/hypertree-signature.svg">
+<img src="img/hypertree-signature.svg" alt="Example of a hypertree signature">
 
 The following algorithms are used only for stateless hypertree signing and verification.
 
@@ -2033,6 +2047,8 @@ The hypertree signing function. Signs a 16-byte `message` through a hypertree of
   - a `HYPERTREE_SIGNATURE_SIZE`-byte signature.
 
 This function is only used in the stateless path, and only by the signer.
+
+Corresponds to SLH-DSA Algorithm 12[^slhdsa].
 
 ```py
 def hypertree_sign(
@@ -2072,6 +2088,8 @@ it against `sl_root`.
   - a boolean indicating if the signature is valid.
 
 This function is only used in the stateless path, and only by the verifier.
+
+Corresponds to SLH-DSA Algorithm 13[^slhdsa].
 
 ```py
 def hypertree_verify(
@@ -2411,7 +2429,7 @@ When signing, a message and randomizer `R` are mapped via a hash to a set of `SP
 Each index identifies a specific preimage from each merkle tree which the signer must reveal, along with a merkle authentication path.
 The verifier uses the preimages and merkle paths to recompute the roots of each tree, and finally recomputes the FORS public key to verify the signature.
 
-<img src="img/fors.svg">
+<img src="img/fors.svg" alt="Example of a toy FORS keypair">
 
 <sup>This diagram illustrates a toy FORS keypair, with merkle trees of height 2. Messages are mapped to a set of `k` 2-bit integers which select an index from each tree.</sup>
 
@@ -2453,6 +2471,8 @@ This function is only used in the stateless path, and only by the signer.
 Note the `node_index` of a FORS leaf or node is _indexed across the entire forest,_ not just
 within a single tree. The index of leaf `l` in tree `t` is `t * 2**SPHX_FORS_HEIGHT + l`.
 
+Corresponds to SLH-DSA Algorithm 14[^slhdsa].
+
 ```py
 def fors_sk_gen(
     sk_seed: Bytes[16],
@@ -2491,6 +2511,8 @@ This function is only used in the stateless path, and only by the signer.
 Note the `node_index` of a FORS leaf or node is _indexed across the entire forest,_ not just
 within a single tree. The index of node `l` in tree `t` at height `h` is
 `t * 2**(SPHX_FORS_HEIGHT - h) + l`.
+
+Corresponds to SLH-DSA Algorithm 15[^slhdsa].
 
 ```py
 def fors_node(
@@ -2542,6 +2564,8 @@ at `keypair_index` in the XMSS tree at `layer` and `tree_address`.
 
 This function is only used in the stateless path, and only by the signer.
 
+Corresponds to SLH-DSA Algorithm 16[^slhdsa].
+
 ```py
 def fors_sign(
     message_digest: Bytes[FORS_DIGEST_SIZE],
@@ -2585,6 +2609,8 @@ The FORS verification function. Recovers a FORS public key from a `signature` on
 
 This function is only used in the stateless path, and by both the signer and the verifier.
 
+Corresponds to SLH-DSA Algorithm 17[^slhdsa].
+
 ```py
 def fors_pubkey_from_sig(
     signature: Bytes[FORS_SIGNATURE_SIZE],
@@ -2625,7 +2651,8 @@ def fors_pubkey_from_sig(
 
 ### SLH-DSA
 
-The stateless signing path of SHRINCS uses the _StateLess Hash-based Digital Signature Algorithm_ (SLH-DSA) defined in FIPS-205[^slhdsa] with a non-standard parameter set.
+The stateless signing path of SHRINCS uses the _StateLess Hash-based Digital Signature Algorithm_ (SLH-DSA) defined in FIPS-205[^slhdsa] with a non-standard parameter set (see [Relation to SLH-DSA](#relation-to-slh-dsa)).
+In this section, we define SLH-DSA signing and verification algorithms which are byte-for-byte-compatible with the algorithms in FIPS-205[^slhdsa].
 
 SLH-DSA is built out of the WOTS-TW, XMSS, and FORS subschemes already defined earlier in this document.
 In SLH-DSA, the signer uses a hypertree of XMSS trees to sign one of many possible FORS keypairs, which then signs the actual message.
@@ -2642,7 +2669,7 @@ The final SLH-DSA signature consists of:
 - A FORS signature on a message
 - A hypertree signature on the FORS public key
 
-<img src="img/slh-dsa-signature.svg">
+<img src="img/slh-dsa-signature.svg" alt="SLH-DSA signature structure">
 
 The following sections describe the algorithms used for SLH-DSA.
 
@@ -2712,6 +2739,8 @@ hypertree signature, all concatenated together.
 
 This function is only used in the stateless path, and only by the signer.
 
+Corresponds to SLH-DSA Algorithm 22[^slhdsa].
+
 ```py
 def slh_dsa_sign(
     message: bytes,
@@ -2759,6 +2788,8 @@ The SLH-DSA verification function. Recovers the root-tree root from a `signature
   - a boolean indicating if the signature is valid.
 
 This function is only used in the stateless path, and only by the verifier.
+
+Corresponds to SLH-DSA Algorithm 24[^slhdsa].
 
 ```py
 def slh_dsa_verify(
@@ -2818,7 +2849,7 @@ shrincs_seckey = sk_seed + sk_prf + pk_seed + sl_root + sf_structure + sf_root
 
 This encoding is chosen such that slicing off the last 18 bytes (`sf_structure + sf_root`) yields a valid secret key for the stateless component.
 
-<img src="./img/shrincs-keys.svg">
+<img src="./img/shrincs-keys.svg" alt="SHRINCS key structure">
 
 #### Contexts
 
@@ -2853,6 +2884,8 @@ Implementors must take care to avoid many dangerous state management practices w
 Signers are highly encouraged to store state counters only in durable, persistent, rollback-resistant storage which is protected against unauthorized modification.
 
 If correct state is not available for any reason, such as when restoring from a static backup, then a SHRINCS implementation MUST refuse to sign with the stateful path, and utilize only the stateless signing path.
+
+For more guidance on state management solutions, see [`state.md`](./docs/state.md).
 
 #### Maximum Message Length
 
@@ -3198,9 +3231,8 @@ Real-world implementations may treat `shrincs_sign`, `fxmss_sign`, `wots_c_sign`
 
 ## Reference Implementation
 
-We provide a naive, highly inefficient, and non-constant-time pure Python 3 implementation of the SHRINCS algorithms in [`impl/shrincs.py`](./impl/shrincs.py), which is the normative source for the algorithms specified in this document.
+We provide a naive, highly inefficient, and non-constant-time pure Python 3 implementation of the SHRINCS algorithms in [`shrincs.py`](./impl/shrincs.py), which is the normative source for the algorithms specified in this document.
 
-Tests are provided in the [`tests`](./tests) directory.
 Comprehensive test vectors covering every algorithm are still TODO; they are required to advance this proposal from Draft to Complete.
 
 > [!WARNING]

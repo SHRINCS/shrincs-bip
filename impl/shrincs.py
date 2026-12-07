@@ -42,7 +42,7 @@ def base_2b(x: bytes, b: int, out_len: int) -> list[int]:
   Decomposes the bytes `x` into `out_len` groups of `b` bits which are each
   parsed as an integer in the range `[0, 2**b)`. The leading `out_len * b` bits
   of `x` are parsed. If `x` is shorter than `out_len * b` bits, the missing
-  trailing bits are treated as zero. Requires `b >= 0` and `out_len >= 0`.
+  trailing bits are treated as zero. Requires `b > 0` and `out_len > 0`.
 
   This version is equivalent to SLH-DSA Algorithm 4[^slhdsa] when `x`
   contains at least `out_len * b` bits.
@@ -52,8 +52,8 @@ def base_2b(x: bytes, b: int, out_len: int) -> list[int]:
   an explicit bound. We can then reason about every loop used by SHRINCS
   the same way.
   """
-  assert b >= 0
-  assert out_len >= 0
+  assert b > 0
+  assert out_len > 0
 
   baseb = [0] * out_len # output array
   j = 0                 # counts the bytes read from the input x.
@@ -596,6 +596,8 @@ def wots_tw_chain_iter(
     - a 16-byte hash at index `stop`.
 
   This function is only used in the stateless path, and by both the signer and the verifier.
+
+  Corresponds to SLH-DSA Algorithm 5[^slhdsa].
   """
   assert start <= stop <= 2**WOTS_TW_CHAIN_BITS - 1
   for j in range(start, stop):
@@ -691,6 +693,8 @@ def wots_tw_pubkey_gen(
     - a 16-byte hash representing the WOTS-TW public key.
 
   This function is only used in the stateless path, and only by the signer.
+
+  Corresponds to SLH-DSA Algorithm 6[^slhdsa].
   """
   wots_pk = [b''] * WOTS_TW_CHAIN_COUNT
   for i in range(WOTS_TW_CHAIN_COUNT):
@@ -724,6 +728,8 @@ def wots_tw_sign(
     - a `WOTS_TW_CHAINS_SIZE`-byte signature.
 
   This function is only used in the stateless path, and only by the signer.
+
+  Corresponds to SLH-DSA Algorithm 7[^slhdsa].
   """
   indexes = wots_tw_message_to_indexes(message)
   signature = [b''] * WOTS_TW_CHAIN_COUNT
@@ -757,6 +763,8 @@ def wots_tw_pubkey_from_sig(
     - a 16-byte hash representing the WOTS-TW public key.
 
   This function is only used in the stateless path, and by both the signer and the verifier.
+
+  Corresponds to SLH-DSA Algorithm 8[^slhdsa].
   """
   indexes = wots_tw_message_to_indexes(message)
   wots_pk = [b''] * WOTS_TW_CHAIN_COUNT
@@ -970,6 +978,8 @@ def xmss_node(
     - a 16-byte XMSS node hash.
 
   This function is only used in the stateless path, and only by the signer.
+
+  Corresponds to SLH-DSA Algorithm 9[^slhdsa].
   """
   if node_height == 0: # Bottom layer: return the WOTS-TW pubkey hash.
     return wots_tw_pubkey_gen(sk_seed, pk_seed, layer, tree_address, node_index)
@@ -1008,6 +1018,8 @@ def xmss_sign(
     - a `SPHX_XMSS_SIGNATURE_SIZE`-byte signature.
 
   This function is only used in the stateless path, and only by the signer.
+
+  Corresponds to SLH-DSA Algorithm 10[^slhdsa].
   """
   # Sign the message with WOTS-TW.
   sig = wots_tw_sign(message, sk_seed, pk_seed, layer, tree_address, keypair_index)
@@ -1042,6 +1054,8 @@ def xmss_pubkey_from_sig(
     - a 16-byte XMSS root node hash.
 
   This function is only used in the stateless path, and by both the signer and the verifier.
+
+  Corresponds to SLH-DSA Algorithm 11[^slhdsa].
   """
   wots_sig = signature[0 : WOTS_TW_CHAINS_SIZE]
   xmss_auth = signature[WOTS_TW_CHAINS_SIZE : SPHX_XMSS_SIGNATURE_SIZE]
@@ -1081,6 +1095,8 @@ def hypertree_sign(
     - a `HYPERTREE_SIGNATURE_SIZE`-byte signature.
 
   This function is only used in the stateless path, and only by the signer.
+
+  Corresponds to SLH-DSA Algorithm 12[^slhdsa].
   """
   sig = b""
   for j in range(SPHX_LAYER_COUNT):
@@ -1115,6 +1131,8 @@ def hypertree_verify(
     - a boolean indicating if the signature is valid.
 
   This function is only used in the stateless path, and only by the verifier.
+
+  Corresponds to SLH-DSA Algorithm 13[^slhdsa].
   """
   for j in range(SPHX_LAYER_COUNT):
     layer_sig = signature[j * SPHX_XMSS_SIGNATURE_SIZE : (j+1) * SPHX_XMSS_SIGNATURE_SIZE]
@@ -1307,6 +1325,8 @@ def fors_sk_gen(
 
   Note the `node_index` of a FORS leaf or node is _indexed across the entire forest,_ not just
   within a single tree. The index of leaf `l` in tree `t` is `t * 2**SPHX_FORS_HEIGHT + l`.
+
+  Corresponds to SLH-DSA Algorithm 14[^slhdsa].
   """
   return PRF(pk_seed, sk_seed, ForsPrf(layer, tree_address, keypair_index, node_index))
 
@@ -1341,6 +1361,8 @@ def fors_node(
   Note the `node_index` of a FORS leaf or node is _indexed across the entire forest,_ not just
   within a single tree. The index of node `l` in tree `t` at height `h` is
   `t * 2**(SPHX_FORS_HEIGHT - h) + l`.
+
+  Corresponds to SLH-DSA Algorithm 15[^slhdsa].
   """
   if node_height == 0:
     preimage = fors_sk_gen(
@@ -1384,6 +1406,8 @@ def fors_sign(
     - a `FORS_SIGNATURE_SIZE`-byte signature.
 
   This function is only used in the stateless path, and only by the signer.
+
+  Corresponds to SLH-DSA Algorithm 16[^slhdsa].
   """
   sig = b""
   index_set = base_2b(message_digest, SPHX_FORS_HEIGHT, SPHX_FORS_COUNT)
@@ -1421,6 +1445,8 @@ def fors_pubkey_from_sig(
     - a 16-byte hash of the FORS public key.
 
   This function is only used in the stateless path, and by both the signer and the verifier.
+
+  Corresponds to SLH-DSA Algorithm 17[^slhdsa].
   """
   index_set = base_2b(message_digest, SPHX_FORS_HEIGHT, SPHX_FORS_COUNT)
 
@@ -1517,6 +1543,8 @@ def slh_dsa_sign(
     - a `SPHX_SIGNATURE_SIZE`-byte signature.
 
   This function is only used in the stateless path, and only by the signer.
+
+  Corresponds to SLH-DSA Algorithm 22[^slhdsa].
   """
   contextualized_msg = (0).to_bytes(1) + len(ctx).to_bytes(1) + ctx + message
 
@@ -1557,6 +1585,8 @@ def slh_dsa_verify(
     - a boolean indicating if the signature is valid.
 
   This function is only used in the stateless path, and only by the verifier.
+
+  Corresponds to SLH-DSA Algorithm 24[^slhdsa].
   """
   contextualized_msg = (0).to_bytes(1) + len(ctx).to_bytes(1) + ctx + message
 
