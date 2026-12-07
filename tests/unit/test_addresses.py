@@ -1,9 +1,10 @@
 # Unit tests for the ADRS address classes and their serialization.
 
 import unittest
+from typing import Union
 
 from impl.shrincs import (
-  Address, WotsTwHash, WotsTwPrf, WotsTwPk, XmssTree,
+  WotsTwHash, WotsTwPrf, WotsTwPk, XmssTree,
   ForsTree, ForsRoots, ForsPrf,
   WotsCHash, WotsCPrf, WotsCPk, WotsCGrind, FxmssTree,
   SL_WOTS_TW_HASH, SL_WOTS_TW_PRF, SL_WOTS_TW_PK, SL_XMSS_TREE,
@@ -13,8 +14,17 @@ from impl.shrincs import (
 )
 
 
+# The base `Address` declares no `to_bytes`, so the serializing subclasses are
+# named here for the type checker.
+ConcreteAddress = Union[
+  WotsTwHash, WotsTwPrf, WotsTwPk, XmssTree,
+  ForsTree, ForsRoots, ForsPrf,
+  WotsCHash, WotsCPrf, WotsCPk, WotsCGrind, FxmssTree,
+]
+
+
 class AddressSerializationTest(unittest.TestCase):
-  def assert_serializes_to(self, address: Address, address_type: int, payload: bytes) -> None:
+  def assert_serializes_to(self, address: ConcreteAddress, address_type: int, payload: bytes) -> None:
     self.assertEqual(len(payload), 12)
     expected = (
       address.height.to_bytes(1)
@@ -38,7 +48,7 @@ class AddressSerializationTest(unittest.TestCase):
     tree_index = 0x51525354
     zero_word = bytes(4)
 
-    cases: list[tuple[str, Address, int, bytes]] = [
+    cases: list[tuple[str, ConcreteAddress, int, bytes]] = [
       (
         "WotsTwHash",
         WotsTwHash(
