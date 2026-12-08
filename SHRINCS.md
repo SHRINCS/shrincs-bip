@@ -3231,6 +3231,13 @@ Still, as this python code is the official specification of SHRINCS, we must acc
 Real-world implementations may treat `shrincs_sign`, `fxmss_sign`, `wots_c_sign`, and `wots_c_grind_to_constant_sum` as infallible functions, provided all input invariants are satisfied.
 
 
+## Stateless Faults
+
+While signing with the stateless component of SHRINCS is theoretically safe, the internal the use of WOTS-TW between each layer of the hypertree means that small computation faults within a layer could cause OTS key reuse within the hypertree: An error in a WOTS chain or merkle node computation in an intermediate layer of the hypertree, for instance, may lead to an incorrect XMSS root hash which is then signed by the layer above. Such an event could constitute OTS key reuse.
+
+Such faults are not reliably detectable, as the signer has no persistent record of the roots of intermediate XMSS trees. The correct and safe implementation of the stateless component, with no undefined or non-deterministic behavior, is therefore of the utmost importance.
+
+
 ## Reference Implementation
 
 We provide a naive, highly inefficient, and non-constant-time pure Python 3 implementation of the SHRINCS algorithms in [`shrincs.py`](./impl/shrincs.py), which is the normative source for the algorithms specified in this document.
