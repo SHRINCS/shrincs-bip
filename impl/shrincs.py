@@ -15,15 +15,22 @@ from typing import Annotated, Generic, Optional, TypeVar, Union
 
 def ceildiv(a: int, b: int) -> int:
   """
-  Divides `a` by `b`, rounding the quotient up. Every call site passes a
-  non-negative `a` and a positive `b`.
+  Requires `a >= 0` and `b > 0`. Divides `a` by `b`, rounding the quotient up.
   """
+  assert a >= 0
+  assert b > 0
+
   return (a + b - 1) // b
 
 def replicate(b: int, n: int) -> bytes:
+  assert 0 <= b < 256
+  assert n >= 0
+
   return bytes((b for _ in range(n)))
 
 def zeros(n: int) -> bytes:
+  assert n >= 0
+
   return replicate(0, n)
 
 def concat(array: list[bytes]) -> bytes:
