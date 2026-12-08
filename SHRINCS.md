@@ -1949,8 +1949,8 @@ def xmss_node(
 
 <!-- DOC START xmss_sign -->
 The XMSS signing function. Produces a deterministic WOTS-TW signature at leaf `keypair_index` and
-appends the Merkle authentication path to form an XMSS signature, in the XMSS tree at `layer` and
-`tree_address`.
+the Merkle authentication path of that leaf, which together form an XMSS signature, in the XMSS
+tree at `layer` and `tree_address`.
 
 - Inputs:
   - `message`: a 16-byte message to sign.
@@ -1978,12 +1978,13 @@ def xmss_sign(
   # Sign the message with WOTS-TW.
   sig = wots_tw_sign(message, sk_seed, pk_seed, layer, tree_address, keypair_index)
 
-  # Append the Merkle authentication path.
+  # Compute the Merkle authentication path.
+  auth_path = [b''] * SPHX_XMSS_HEIGHT
   for j in range(SPHX_XMSS_HEIGHT):
     sibling_index = (keypair_index >> j) ^ 1
-    sig += xmss_node(sk_seed, sibling_index, j, pk_seed, layer, tree_address)
+    auth_path[j] = xmss_node(sk_seed, sibling_index, j, pk_seed, layer, tree_address)
 
-  return sig
+  return sig + concat(auth_path)
 ```
 <!-- DOC END xmss_sign -->
 
@@ -2080,15 +2081,15 @@ def hypertree_sign(
     tree_index: UInt64,
     leaf_index: UInt32,
 ) -> Bytes[HYPERTREE_SIGNATURE_SIZE]:
-  sig = b""
+  sig = [b''] * SPHX_LAYER_COUNT
   for j in range(SPHX_LAYER_COUNT):
     layer_sig = xmss_sign(message, sk_seed, leaf_index, pk_seed, j, tree_index)
     message = xmss_pubkey_from_sig(leaf_index, layer_sig, message, pk_seed, j, tree_index)
     leaf_index = tree_index % (2**SPHX_XMSS_HEIGHT)
     tree_index >>= SPHX_XMSS_HEIGHT
-    sig += layer_sig
+    sig[j] = layer_sig
 
-  return sig
+  return concat(sig)
 ```
 <!-- DOC END hypertree_sign -->
 
@@ -2322,7 +2323,8 @@ def fxmss_node(
 
 <!-- DOC START fxmss_sign -->
 The FXMSS signing function. Produces a deterministic WOTS+C signature at the leaf given by
-`leaf_index`/`leaf_height` and appends the Merkle authentication path to form an FXMSS signature.
+`leaf_index`/`leaf_height` and the Merkle authentication path of that leaf, which together form
+an FXMSS signature.
 
 - Inputs:
   - `message_digest`: a 32-byte message digest.
@@ -2365,15 +2367,16 @@ def fxmss_sign(
   if isinstance(sig, Err):
     return sig # practically impossible
 
-  # Append the Merkle authentication path.
+  # Compute the Merkle authentication path.
+  auth_path = [b''] * leaf_depth
   for level in range(leaf_depth):
     sibling_index = (leaf_index >> level) ^ 1
     sibling_height = leaf_height + level
-    sig += fxmss_node(
+    auth_path[level] = fxmss_node(
       sk_seed, sibling_index, sibling_height, pk_seed, tree_shape, tree_depth
     )
 
-  return sig
+  return sig + concat(auth_path)
 ```
 <!-- DOC END fxmss_sign -->
 
@@ -2607,17 +2610,19 @@ def fors_sign(
     tree_address: UInt64,
     keypair_index: UInt32,
 ) -> Bytes[FORS_SIGNATURE_SIZE]:
-  sig = b""
+  sig = [b''] * SPHX_FORS_COUNT
   index_set = base_2b(message_digest, SPHX_FORS_HEIGHT, SPHX_FORS_COUNT)
   for i in range(SPHX_FORS_COUNT):
     tree_index = i * 2**SPHX_FORS_HEIGHT + index_set[i]
-    sig += fors_sk_gen(sk_seed, pk_seed, layer, tree_address, keypair_index, tree_index)
+    preimage = fors_sk_gen(sk_seed, pk_seed, layer, tree_address, keypair_index, tree_index)
+    auth_path = [b''] * SPHX_FORS_HEIGHT
     for j in range(SPHX_FORS_HEIGHT):
       sibling_index = (tree_index >> j) ^ 1
-      sig += fors_node(
+      auth_path[j] = fors_node(
         sk_seed, sibling_index, j, pk_seed, layer, tree_address, keypair_index
       )
-  return sig
+    sig[i] = preimage + concat(auth_path)
+  return concat(sig)
 ```
 <!-- DOC END fors_sign -->
 
@@ -2654,7 +2659,7 @@ def fors_pubkey_from_sig(
 ) -> Bytes[16]:
   index_set = base_2b(message_digest, SPHX_FORS_HEIGHT, SPHX_FORS_COUNT)
 
-  roots = b""
+  roots = [b''] * SPHX_FORS_COUNT
   for i in range(SPHX_FORS_COUNT):
     signature_offset = i * 16 * (SPHX_FORS_HEIGHT + 1)
     preimage = signature[signature_offset : signature_offset+16]
@@ -2674,9 +2679,9 @@ def fors_pubkey_from_sig(
         node = H(pk_seed, parent, sibling + node)
       else:
         node = H(pk_seed, parent, node + sibling)
-    roots += node
+    roots[i] = node
 
-  return T_k(pk_seed, ForsRoots(layer, tree_address, keypair_index), roots)
+  return T_k(pk_seed, ForsRoots(layer, tree_address, keypair_index), concat(roots))
 ```
 <!-- DOC END fors_pubkey_from_sig -->
 
