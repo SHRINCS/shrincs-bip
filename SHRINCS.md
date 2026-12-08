@@ -2434,6 +2434,9 @@ WOTS+C leaf in the tree.
 - Output:
   - a 16-byte FXMSS root node hash, or null.
 
+The function is defined for every `leaf_index`. `shrincs_verify` rejects an index which is out
+of range for `leaf_height` before calling it.
+
 This function is only used in the stateful path, and only by the verifier.
 
 ```py
@@ -2444,15 +2447,12 @@ def fxmss_pubkey_from_sig(
     message_digest: Bytes[32],
     pk_seed: Bytes[16],
 ) -> Optional[Bytes[16]]:
+  # The authentication path has one node per level.
+  assert len(signature) == 2 + WOTS_C_CHAINS_SIZE + 16 * (FXMSS_HEIGHT - leaf_height)
+
   wots_sig = signature[0 : 2+WOTS_C_CHAINS_SIZE]
   xmss_auth = signature[2+WOTS_C_CHAINS_SIZE : len(signature)]
   leaf_depth = FXMSS_HEIGHT - leaf_height
-
-  # Ensure the XMSS path size matches leaf_depth.
-  assert len(xmss_auth) == leaf_depth * 16
-
-  # At the index width or deeper, every input index fits and the bound would overflow.
-  assert leaf_depth >= FXMSS_INDEX_BITS or leaf_index < 2**leaf_depth
 
   node = wots_c_pubkey_from_sig(
     wots_sig, message_digest, pk_seed, leaf_height, leaf_index
