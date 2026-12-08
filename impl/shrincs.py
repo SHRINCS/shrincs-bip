@@ -1223,6 +1223,12 @@ def fxmss_node(
   This function is only used in the stateful path, and only by the signer.
   """
   assert tree_shape == FXMSS_SHAPE_UNBALANCED or tree_shape == FXMSS_SHAPE_BALANCED
+  assert FXMSS_HEIGHT - node_height <= tree_depth
+  assert node_index < 2**(FXMSS_HEIGHT - node_height)
+  # Balanced leaf indexes must fit in the 64-bit address field.
+  assert tree_shape != FXMSS_SHAPE_BALANCED or tree_depth <= FXMSS_INDEX_BITS
+  # Unbalanced nodes lie on the left spine or are its right children.
+  assert tree_shape == FXMSS_SHAPE_BALANCED or node_index == 0 or node_index == 1
 
   node_depth = FXMSS_HEIGHT - node_height
 
@@ -1274,14 +1280,16 @@ def fxmss_sign(
   This function is only used in the stateful path, and only by the signer.
   """
   assert tree_shape == FXMSS_SHAPE_UNBALANCED or tree_shape == FXMSS_SHAPE_BALANCED
+  assert FXMSS_HEIGHT - tree_depth <= leaf_height < FXMSS_HEIGHT
+  assert leaf_index < 2**(FXMSS_HEIGHT - leaf_height)
+  # Balanced leaf indexes must fit in the 64-bit address field.
+  assert tree_shape != FXMSS_SHAPE_BALANCED or tree_depth <= FXMSS_INDEX_BITS
+  # Unbalanced nodes lie on the left spine or are its right children.
+  assert tree_shape == FXMSS_SHAPE_BALANCED or leaf_index == 0 or leaf_index == 1
+  # Leaves are at the bottom layer or right children on the unbalanced spine.
+  assert FXMSS_HEIGHT - leaf_height == tree_depth or (tree_shape == FXMSS_SHAPE_UNBALANCED and leaf_index == 1)
 
   leaf_depth = FXMSS_HEIGHT - leaf_height
-
-  # Validate the leaf is positioned correctly for the specified tree structure.
-  if tree_shape == FXMSS_SHAPE_BALANCED:
-    assert leaf_depth == tree_depth
-  else:
-    assert leaf_index == 1 or leaf_depth == tree_depth
 
   sig = wots_c_sign(
     message_digest, sk_seed, pk_seed, leaf_height, leaf_index, tree_shape, tree_depth
