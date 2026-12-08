@@ -629,7 +629,8 @@ def wots_tw_chain_iter(
 
   Corresponds to SLH-DSA Algorithm 5[^slhdsa].
   """
-  assert start <= stop <= 2**WOTS_TW_CHAIN_BITS - 1
+  assert start <= stop < 2**WOTS_TW_CHAIN_BITS
+
   for j in range(start, stop):
     node = F(pk_seed, WotsTwHash(layer, tree_address, keypair_index, chain_index, j), node)
   return node
@@ -663,7 +664,8 @@ def wots_c_chain_iter(
 
   This function is only used in the stateful path, and by both the signer and the verifier.
   """
-  assert start <= stop <= 2**WOTS_C_CHAIN_BITS - 1
+  assert start <= stop < 2**WOTS_C_CHAIN_BITS
+
   for j in range(start, stop):
     node = F(pk_seed, WotsCHash(node_height, node_index, chain_index, j), node)
   return node
@@ -676,7 +678,8 @@ def wots_tw_message_to_indexes(message: Bytes[16]) -> Array[UInt16, WOTS_TW_CHAI
   - Inputs:
     - `message`: a 16-byte hash.
   - Output:
-    - a checksummed array of `WOTS_TW_CHAIN_COUNT` `WOTS_TW_CHAIN_BITS`-bit unsigned integers.
+    - a checksummed array of `WOTS_TW_CHAIN_COUNT` `WOTS_TW_CHAIN_BITS`-bit unsigned integers,
+      each in `[0, 2**WOTS_TW_CHAIN_BITS)`.
 
   This function is only used in the stateless path, and by both the signer and the verifier.
   """
@@ -824,7 +827,8 @@ def wots_c_map_digest(
     - `node_index`: a 64-bit unsigned integer, the index of the WOTS+C leaf in the FXMSS tree.
     - `counter`: a 16-bit unsigned integer.
   - Output:
-    - a constant-sum set of hash chain indexes (`WOTS_C_CHAIN_COUNT` `WOTS_C_CHAIN_BITS`-bit unsigned integers), or null.
+    - a constant-sum set of hash chain indexes (`WOTS_C_CHAIN_COUNT` `WOTS_C_CHAIN_BITS`-bit
+      unsigned integers, each in `[0, 2**WOTS_C_CHAIN_BITS)`), or null.
 
   This function is only used in the stateful path, and by both the signer and the verifier.
   """
@@ -849,7 +853,8 @@ def wots_c_grind_to_constant_sum(
     - `node_index`: a 64-bit unsigned integer, the index of the WOTS+C leaf in the FXMSS tree.
   - Outputs:
     - the smallest valid grinding `counter`: a 16-bit unsigned integer.
-    - the constant-sum set of hash chain indexes it yields: `WOTS_C_CHAIN_COUNT` `WOTS_C_CHAIN_BITS`-bit unsigned integers.
+    - the constant-sum set of hash chain indexes it yields: `WOTS_C_CHAIN_COUNT`
+      `WOTS_C_CHAIN_BITS`-bit unsigned integers, each in `[0, 2**WOTS_C_CHAIN_BITS)`.
     - or `Err(WotsCGrindExhausted())`, in place of both.
 
   This function is only used in the stateful path, and only by the signer.
