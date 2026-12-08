@@ -516,11 +516,11 @@ The specification uses the following operations and helper functions.
 
 - `a**n` is the product of `n` copies of the integer `a`, for a non-negative integer `n`. `a**0` equals `1`.
 - `a // b` divides the integer `a` by the positive integer `b`, rounding the quotient down.
-- `ceildiv(a, b)` divides the integer `a` by the positive integer `b`, rounding the quotient up.
+- `ceildiv(a, b)` divides the non-negative integer `a` by the positive integer `b`, rounding the quotient up.
 - `a % b` is the remainder `a - b * (a // b)` for a positive integer `b`.
 - `sum(x)`: sums a sequence of numbers `x`.
-- `replicate(b, n)`: returns a bytestring of length `n` containing only the repeated byte `b`.
-- `zeros(n)`: returns a bytestring of length `n` containing only repeated zero bytes.
+- `replicate(b, n)`: returns a bytestring of length `n` containing only the repeated byte `b`, for `0 <= b < 256` and `n >= 0`.
+- `zeros(n)`: returns a bytestring of length `n` containing only repeated zero bytes, for `n >= 0`.
 - `range(start, end)`: returns the ascending sequence of all integers `i` such that `start <= i < end`.
   `range(end)` means `range(0, end)`.
 - `+` also denotes concatenation for byte strings and lists.
