@@ -554,6 +554,7 @@ by applying `^` to the corresponding bytes of `s1` and `s2`.
 ```py
 def xor(s1: bytes, s2: bytes) -> bytes:
   assert len(s1) == len(s2)
+
   return bytes((b1 ^ b2 for (b1, b2) in zip(s1, s2)))
 ```
 <!-- DOC END xor -->
