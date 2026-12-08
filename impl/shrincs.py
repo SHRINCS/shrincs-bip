@@ -499,7 +499,9 @@ def PRF(
   """
   return sha256(pk_seed + zeros(48) + ADRS.serialize() + sk_seed)[:16]
 
-def H_msg_sl(R: Bytes[16], pk_seed: Bytes[16], sl_root: Bytes[16], M: bytes) -> Bytes[32]:
+def H_msg_sl(
+    R: Bytes[16], pk_seed: Bytes[16], sl_root: Bytes[16], M: Bytes[:2**61 - 1 - 48]
+) -> Bytes[32]:
   """
   The `H_msg_sl` message hash function. Produces the 32-byte signing digest for the stateless path.
 
@@ -507,7 +509,7 @@ def H_msg_sl(R: Bytes[16], pk_seed: Bytes[16], sl_root: Bytes[16], M: bytes) -> 
     - `R`: a 16-byte randomizer.
     - `pk_seed`: a 16-byte public seed.
     - `sl_root`: the 16-byte stateless root hash.
-    - `M`: a variable-length message.
+    - `M`: a message of at most `2**61 - 1 - 48` bytes.
   - Output:
     - a 32-byte hash.
 
@@ -523,7 +525,7 @@ def H_msg_sf(
     sf_root: Bytes[16],
     leaf_height: UInt8,
     leaf_index: UInt64,
-    M: bytes,
+    M: Bytes[:2**61 - 1 - 57],
 ) -> Bytes[32]:
   """
   The `H_msg_sf` message hash function. Produces the 32-byte signing digest for the stateful path.
@@ -534,7 +536,7 @@ def H_msg_sf(
     - `sf_root`: the 16-byte stateful root hash.
     - `leaf_height`: an 8-bit unsigned integer, the height of the signing leaf.
     - `leaf_index`: a 64-bit unsigned integer, the index of the signing leaf.
-    - `M`: a variable-length message.
+    - `M`: a message of at most `2**61 - 1 - 57` bytes.
   - Output:
     - a 32-byte hash.
 
@@ -545,7 +547,7 @@ def H_msg_sf(
   leaf = to_bytes(leaf_height, 1) + to_bytes(leaf_index, 8)
   return sha256(R + pk_seed + sha256(R + pk_seed + sf_root + leaf + M) + leaf)
 
-def PRF_msg_sl(sk_prf: Bytes[16], opt_rand: Bytes[16], M: bytes) -> Bytes[16]:
+def PRF_msg_sl(sk_prf: Bytes[16], opt_rand: Bytes[16], M: Bytes[:2**61 - 1 - 64 - 16]) -> Bytes[16]:
   """
   The `PRF_msg_sl` pseudorandom function. Derives the per-message randomizer for the stateless path via
   HMAC-SHA256.
@@ -553,7 +555,7 @@ def PRF_msg_sl(sk_prf: Bytes[16], opt_rand: Bytes[16], M: bytes) -> Bytes[16]:
   - Inputs:
     - `sk_prf`: a 16-byte secret.
     - `opt_rand`: a 16-byte value.
-    - `M`: a variable-length message.
+    - `M`: a message of at most `2**61 - 1 - 64 - 16` bytes.
   - Output:
     - a 16-byte hash.
 
@@ -566,7 +568,11 @@ def PRF_msg_sl(sk_prf: Bytes[16], opt_rand: Bytes[16], M: bytes) -> Bytes[16]:
   return hmac_sha256(key=sk_prf, message=opt_rand + M)[:16]
 
 def PRF_msg_sf(
-    sk_prf: Bytes[16], pk_seed: Bytes[16], leaf_height: UInt8, leaf_index: UInt64, M: bytes
+    sk_prf: Bytes[16],
+    pk_seed: Bytes[16],
+    leaf_height: UInt8,
+    leaf_index: UInt64,
+    M: Bytes[:2**61 - 1 - 64 - 25],
 ) -> Bytes[16]:
   """
   The `PRF_msg_sf` function. Derives the per-message randomizer for the stateful path via
@@ -577,7 +583,7 @@ def PRF_msg_sf(
     - `pk_seed`: a 16-byte public seed.
     - `leaf_height`: an 8-bit unsigned integer, the height of the signing leaf.
     - `leaf_index`: a 64-bit unsigned integer, the index of the signing leaf.
-    - `M`: a variable-length message.
+    - `M`: a message of at most `2**61 - 1 - 64 - 25` bytes.
   - Output:
     - a 16-byte hash.
 
@@ -1507,7 +1513,7 @@ def fors_pubkey_from_sig(
 #  SLH-DSA algorithms
 
 def slh_dsa_digest_message(
-    R: Bytes[16], pk_seed: Bytes[16], sl_root: Bytes[16], message: bytes
+    R: Bytes[16], pk_seed: Bytes[16], sl_root: Bytes[16], message: Bytes[:2**61 - 1 - 48]
 ) -> tuple[Bytes[FORS_DIGEST_SIZE], UInt64, UInt32]:
   """
   The SLH-DSA message hashing function. Derives the FORS message digest, bottom-layer XMSS tree
@@ -1517,7 +1523,7 @@ def slh_dsa_digest_message(
     - `R`: a 16-byte randomizer.
     - `pk_seed`: a 16-byte public seed.
     - `sl_root`: the 16-byte root hash of the stateless root tree.
-    - `message`: a variable-length message.
+    - `message`: a message of at most `2**61 - 1 - 48` bytes.
   - Outputs:
     - a `FORS_DIGEST_SIZE`-byte message digest, ready for use by FORS.
     - a 64-bit unsigned integer, a pseudorandomly selected index of a bottom-layer XMSS tree,
@@ -1541,7 +1547,7 @@ def slh_dsa_digest_message(
 
 
 def slh_dsa_sign(
-    message: bytes,
+    message: Bytes[:2**61 - 1 - 64 - 16 - 2 - 255],
     ctx: Bytes[:255],
     sk_seed: Bytes[16],
     sk_prf: Bytes[16],
@@ -1561,7 +1567,7 @@ def slh_dsa_sign(
   hypertree signature, all concatenated together.
 
   - Inputs:
-    - `message`: a variable-length message.
+    - `message`: a message of at most `2**61 - 1 - 64 - 16 - 2 - 255` bytes.
     - `ctx`: a context of at most 255 bytes.
     - `sk_seed`: a 16-byte secret.
     - `sk_prf`: a 16-byte secret.
@@ -1592,7 +1598,7 @@ def slh_dsa_sign(
   return R + fors_signature + hypertree_signature
 
 def slh_dsa_verify(
-    message: bytes,
+    message: Bytes[:2**61 - 1 - 48 - 2 - 255],
     signature: bytes,
     ctx: Bytes[:255],
     pk_seed: Bytes[16],
@@ -1604,7 +1610,7 @@ def slh_dsa_verify(
   `slh_dsa_sign` with the same `ctx`.
 
   - Inputs:
-    - `message`: a variable-length message.
+    - `message`: a message of at most `2**61 - 1 - 48 - 2 - 255` bytes.
     - `signature`: a candidate signature, of any length. Any length other than
       `SPHX_SIGNATURE_SIZE` is not a signature, and is rejected.
     - `ctx`: a context of at most 255 bytes.

@@ -1060,7 +1060,7 @@ HMAC-SHA256.
 - Inputs:
   - `sk_prf`: a 16-byte secret.
   - `opt_rand`: a 16-byte value.
-  - `M`: a variable-length message.
+  - `M`: a message of at most `2**61 - 1 - 64 - 16` bytes.
 - Output:
   - a 16-byte hash.
 
@@ -1071,7 +1071,7 @@ or a 16-byte random value sampled from a secure RNG (the "hedged variant" of SLH
 resistance to side-channel attacks).
 
 ```py
-def PRF_msg_sl(sk_prf: Bytes[16], opt_rand: Bytes[16], M: bytes) -> Bytes[16]:
+def PRF_msg_sl(sk_prf: Bytes[16], opt_rand: Bytes[16], M: Bytes[:2**61 - 1 - 64 - 16]) -> Bytes[16]:
   return hmac_sha256(key=sk_prf, message=opt_rand + M)[:16]
 ```
 <!-- DOC END PRF_msg_sl -->
@@ -1088,7 +1088,7 @@ HMAC-SHA256.
   - `pk_seed`: a 16-byte public seed.
   - `leaf_height`: an 8-bit unsigned integer, the height of the signing leaf.
   - `leaf_index`: a 64-bit unsigned integer, the index of the signing leaf.
-  - `M`: a variable-length message.
+  - `M`: a message of at most `2**61 - 1 - 64 - 25` bytes.
 - Output:
   - a 16-byte hash.
 
@@ -1096,7 +1096,11 @@ This function is only used in the stateful path, and only by the signer.
 
 ```py
 def PRF_msg_sf(
-    sk_prf: Bytes[16], pk_seed: Bytes[16], leaf_height: UInt8, leaf_index: UInt64, M: bytes
+    sk_prf: Bytes[16],
+    pk_seed: Bytes[16],
+    leaf_height: UInt8,
+    leaf_index: UInt64,
+    M: Bytes[:2**61 - 1 - 64 - 25],
 ) -> Bytes[16]:
   leaf = to_bytes(leaf_height, 1) + to_bytes(leaf_index, 8)
   return hmac_sha256(key=sk_prf + replicate(0xFF, 48), message=pk_seed + leaf + M)[:16]
@@ -1128,7 +1132,7 @@ The `H_msg_sl` message hash function. Produces the 32-byte signing digest for th
   - `R`: a 16-byte randomizer.
   - `pk_seed`: a 16-byte public seed.
   - `sl_root`: the 16-byte stateless root hash.
-  - `M`: a variable-length message.
+  - `M`: a message of at most `2**61 - 1 - 48` bytes.
 - Output:
   - a 32-byte hash.
 
@@ -1137,7 +1141,9 @@ This function is only used in the stateless path, and by both the signer and the
 Note that `pk_seed` is not padded in this keyed hash function.
 
 ```py
-def H_msg_sl(R: Bytes[16], pk_seed: Bytes[16], sl_root: Bytes[16], M: bytes) -> Bytes[32]:
+def H_msg_sl(
+    R: Bytes[16], pk_seed: Bytes[16], sl_root: Bytes[16], M: Bytes[:2**61 - 1 - 48]
+) -> Bytes[32]:
   return sha256(R + pk_seed + sha256(R + pk_seed + sl_root + M) + zeros(4))
 ```
 <!-- DOC END H_msg_sl -->
@@ -1157,7 +1163,7 @@ The `H_msg_sf` message hash function. Produces the 32-byte signing digest for th
   - `sf_root`: the 16-byte stateful root hash.
   - `leaf_height`: an 8-bit unsigned integer, the height of the signing leaf.
   - `leaf_index`: a 64-bit unsigned integer, the index of the signing leaf.
-  - `M`: a variable-length message.
+  - `M`: a message of at most `2**61 - 1 - 57` bytes.
 - Output:
   - a 32-byte hash.
 
@@ -1172,7 +1178,7 @@ def H_msg_sf(
     sf_root: Bytes[16],
     leaf_height: UInt8,
     leaf_index: UInt64,
-    M: bytes,
+    M: Bytes[:2**61 - 1 - 57],
 ) -> Bytes[32]:
   leaf = to_bytes(leaf_height, 1) + to_bytes(leaf_index, 8)
   return sha256(R + pk_seed + sha256(R + pk_seed + sf_root + leaf + M) + leaf)
@@ -2704,7 +2710,7 @@ index, and FORS keypair index from `message` under `H_msg_sl`.
   - `R`: a 16-byte randomizer.
   - `pk_seed`: a 16-byte public seed.
   - `sl_root`: the 16-byte root hash of the stateless root tree.
-  - `message`: a variable-length message.
+  - `message`: a message of at most `2**61 - 1 - 48` bytes.
 - Outputs:
   - a `FORS_DIGEST_SIZE`-byte message digest, ready for use by FORS.
   - a 64-bit unsigned integer, a pseudorandomly selected index of a bottom-layer XMSS tree,
@@ -2716,7 +2722,7 @@ This function is only used in the stateless path, and by both the signer and the
 
 ```py
 def slh_dsa_digest_message(
-    R: Bytes[16], pk_seed: Bytes[16], sl_root: Bytes[16], message: bytes
+    R: Bytes[16], pk_seed: Bytes[16], sl_root: Bytes[16], message: Bytes[:2**61 - 1 - 48]
 ) -> tuple[Bytes[FORS_DIGEST_SIZE], UInt64, UInt32]:
   digest = H_msg_sl(R, pk_seed, sl_root, message)
 
@@ -2747,7 +2753,7 @@ The resulting signature is composed of (1) a randomizer, (2) a FORS signature, a
 hypertree signature, all concatenated together.
 
 - Inputs:
-  - `message`: a variable-length message.
+  - `message`: a message of at most `2**61 - 1 - 64 - 16 - 2 - 255` bytes.
   - `ctx`: a context of at most 255 bytes.
   - `sk_seed`: a 16-byte secret.
   - `sk_prf`: a 16-byte secret.
@@ -2763,7 +2769,7 @@ Corresponds to SLH-DSA Algorithm 22[^slhdsa].
 
 ```py
 def slh_dsa_sign(
-    message: bytes,
+    message: Bytes[:2**61 - 1 - 64 - 16 - 2 - 255],
     ctx: Bytes[:255],
     sk_seed: Bytes[16],
     sk_prf: Bytes[16],
@@ -2798,7 +2804,7 @@ The SLH-DSA verification function. Recovers the root-tree root from a `signature
 `slh_dsa_sign` with the same `ctx`.
 
 - Inputs:
-  - `message`: a variable-length message.
+  - `message`: a message of at most `2**61 - 1 - 48 - 2 - 255` bytes.
   - `signature`: a candidate signature, of any length. Any length other than
     `SPHX_SIGNATURE_SIZE` is not a signature, and is rejected.
   - `ctx`: a context of at most 255 bytes.
@@ -2813,7 +2819,7 @@ Corresponds to SLH-DSA Algorithm 24[^slhdsa].
 
 ```py
 def slh_dsa_verify(
-    message: bytes,
+    message: Bytes[:2**61 - 1 - 48 - 2 - 255],
     signature: bytes,
     ctx: Bytes[:255],
     pk_seed: Bytes[16],
@@ -2915,8 +2921,12 @@ This cap is set by the longest prefix a message can sit behind.
 On the stateless path it reaches the innermost hash behind `98` bytes of fixed prefixes (the 64-byte HMAC block, the 16-byte `opt_rand`, the 2-byte SLH-DSA message prefix, and the 16-byte `sf_root`); on the stateful path, behind `107` (the 64-byte HMAC block, the 16-byte `pk_seed`, the 9-byte leaf position, the 2-byte binding prefix, and the 16-byte `sl_root`), which is the longer of the two.
 The caller's `ctx` is prepended on either path, adding up to a further 255 bytes, so the longest prefix any message sits behind is `362`.
 SHA-256's limit then gives an exact maximum of `2**61 - 363` bytes, which we round down to `2**61 - 384`, the largest multiple of SHA-256's 64-byte block size that stays within this limit.
-The intermediate functions accept *a variable-length message*.
-Its length still carries an upper bound, just an implicit one, set by the primitive bounds above rather than stated at each function: a SHRINCS `message` is already capped, and each intermediate prepends at most a known number of bytes to it, so every hash input stays within SHA-256's limit by construction. No realistic message will ever approach this cap.
+Each intermediate function that takes a message states its own bound in its annotation.
+Every bound starts from the `2**61 - 1` bytes that SHA-256 accepts.
+It then subtracts the bytes that the function and its callees put in front of the message, one term per prefix.
+For example, `PRF_msg_sl` accepts at most `2**61 - 1 - 64 - 16` bytes: `hmac_sha256` puts its 64-byte block in front of the message, and `PRF_msg_sl` the 16-byte `opt_rand`.
+A capped SHRINCS `message` meets every one of these bounds.
+No realistic message will ever approach this cap.
 
 #### SHRINCS Algorithms
 
