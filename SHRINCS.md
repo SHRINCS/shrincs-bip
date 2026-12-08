@@ -2218,9 +2218,33 @@ Typical depths range from `depth = 8` (256 signatures, matching the budget of UX
 
 ##### Custom Shapes
 
+This specification only defines two shapes: BXMSS and UXMSS. For security and privacy we highly recommend signers stick to the two prescribed shapes.
+
 Signers _may_ design custom shapes,[^fxmss_node_index] as the verifier is agnostic to the shape of the signer's FXMSS tree.
 
-This specification only defines two shapes: BXMSS and UXMSS. For security and privacy we highly recommend signers stick to the two prescribed shapes.
+To define a custom shape, pick a set of `L` of WOTS+C leaf node positions.
+A node position is a non-negative integer tuple `(height, index)`, where `height <= FXMSS_HEIGHT` and `index < 2**FXMSS_INDEX_BITS`.
+The root of the FXMSS tree is `r = (FXMSS_HEIGHT, 0)`.
+Let `I` be the set of all internal nodes connecting the root `r` to all the leaves in `L`.
+Each internal node at `(h, i)` has child nodes at positions `(h-1, 2*i)` and `(h-1, 2*i + 1)`.
+Let `depth` denote the depth byte.
+Nodes in `L` have no children.
+
+The requirements for a custom shape are as follows.
+
+- `L` must not contain the root node `r`.
+- The sets `L` and `I` must be fixed by the `depth` byte and key at key generation time, and must never change for that key.
+- The sets `L` and `I` must not intersect, i.e. an FXMSS node can be a leaf node _or_ an internal node, but not both.
+- Every node in `I` must have exactly two child nodes.
+- For every leaf node `(height, index)` in `L`, there must be a valid path through nodes in the union `L ∪ I`, back to `r`.
+
+A custom shape must have an accompanying _leaf selection function,_ which is a pure function of the `depth` byte and a non-negative `state_ctr < |L|`.
+A leaf selection function be a _bijection_ between state counters in `[0 ... |L|-1]` and leaf nodes in `L`.
+It must return a failure signal for any other state counters not in `[0 ... |L|-1]`.
+The leaf selection function _may_ vary between SHRINCS key pairs, but it _must_ be fixed at key generation, so that no WOTS+C leaf is ever reused as long as the state counter is handled safely.
+
+The custom shape must have its own defined `shape` byte, distinct from `FXMSS_SHAPE_BALANCED` and `FXMSS_SHAPE_UNBALANCED`.
+The `(shape, depth)` bytes must be populated in the `SF_WOTS_C_PRF` ADRS type to ensure domain separation between structures.
 
 
 ##### Caveats
