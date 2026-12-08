@@ -173,6 +173,12 @@ SF_WOTS_C_GRIND = 22
 #  Every quantity here is a mathematical integer and every operation on one is
 #  exact: nothing wraps, saturates, or is truncated. The annotations state where
 #  a value lies, not how it is stored.
+#
+#  Entry assertions state additional input preconditions. Callers must satisfy
+#  them, together with the input annotations, before invoking the function. A
+#  range stated for an output is a postcondition, and callers may rely on it.
+#  No entry assertion fails when the inputs of shrincs_keygen, shrincs_sign and
+#  shrincs_verify meet their annotations.
 
 class LEN:
   """

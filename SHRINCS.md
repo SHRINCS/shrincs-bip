@@ -493,6 +493,13 @@ These sizes are normative.
 A value is written into a field wide enough to hold it.
 Writing one into a narrower field is an error rather than a value reduced to fit, and every field this specification writes is wide enough for every value which can reach it.
 
+Assertions at function entry state additional input preconditions.
+Like the annotated types, these preconditions are normative.
+They express bounds and relationships between inputs, such as an index fitting a tree height or a signature length matching a leaf depth.
+Callers must ensure that they hold before invoking the function.
+A range stated for an output is normative in the same way, and callers may rely on it.
+When the inputs of `shrincs_keygen`, `shrincs_sign` and `shrincs_verify` meet their annotated types, no entry assertion in this specification fails.
+An implementation therefore does not need to check them at run time.
 
 ### Utilities
 
