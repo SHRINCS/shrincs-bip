@@ -1019,6 +1019,9 @@ def xmss_node(
 
   Corresponds to SLH-DSA Algorithm 9[^slhdsa].
   """
+  assert node_height <= SPHX_XMSS_HEIGHT
+  assert node_index < 2**(SPHX_XMSS_HEIGHT - node_height)
+
   if node_height == 0: # Bottom layer: return the WOTS-TW pubkey hash.
     return wots_tw_pubkey_gen(sk_seed, pk_seed, layer, tree_address, node_index)
 
@@ -1059,6 +1062,8 @@ def xmss_sign(
 
   Corresponds to SLH-DSA Algorithm 10[^slhdsa].
   """
+  assert keypair_index < 2**SPHX_XMSS_HEIGHT
+
   # Sign the message with WOTS-TW.
   sig = wots_tw_sign(message, sk_seed, pk_seed, layer, tree_address, keypair_index)
 
@@ -1096,6 +1101,8 @@ def xmss_pubkey_from_sig(
 
   Corresponds to SLH-DSA Algorithm 11[^slhdsa].
   """
+  assert keypair_index < 2**SPHX_XMSS_HEIGHT
+
   wots_sig = signature[0 : WOTS_TW_CHAINS_SIZE]
   xmss_auth = signature[WOTS_TW_CHAINS_SIZE : SPHX_XMSS_SIGNATURE_SIZE]
 
@@ -1137,6 +1144,9 @@ def hypertree_sign(
 
   Corresponds to SLH-DSA Algorithm 12[^slhdsa].
   """
+  assert tree_index < 2**SPHX_TREE_INDEX_BITS
+  assert leaf_index < 2**SPHX_XMSS_HEIGHT
+
   sig = [b''] * SPHX_LAYER_COUNT
   for j in range(SPHX_LAYER_COUNT):
     layer_sig = xmss_sign(message, sk_seed, leaf_index, pk_seed, j, tree_index)
@@ -1173,6 +1183,9 @@ def hypertree_verify(
 
   Corresponds to SLH-DSA Algorithm 13[^slhdsa].
   """
+  assert tree_index < 2**SPHX_TREE_INDEX_BITS
+  assert leaf_index < 2**SPHX_XMSS_HEIGHT
+
   for j in range(SPHX_LAYER_COUNT):
     layer_sig = signature[j * SPHX_XMSS_SIGNATURE_SIZE : (j+1) * SPHX_XMSS_SIGNATURE_SIZE]
     message = xmss_pubkey_from_sig(leaf_index, layer_sig, message, pk_seed, j, tree_index)
@@ -1410,6 +1423,9 @@ def fors_node(
 
   Corresponds to SLH-DSA Algorithm 15[^slhdsa].
   """
+  assert node_height <= SPHX_FORS_HEIGHT
+  assert node_index < SPHX_FORS_COUNT * 2**(SPHX_FORS_HEIGHT - node_height)
+
   if node_height == 0:
     preimage = fors_sk_gen(
       sk_seed, pk_seed, layer, tree_address, keypair_index, node_index
