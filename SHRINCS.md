@@ -1102,7 +1102,7 @@ def PRF_msg_sf(
 The `sk_prf` is padded with `0xFF` up until it is 64 bytes long.
 This ensures domain separation between stateful and stateless paths.
 
-We remove the randomization input option for the stateful path compared to `PRF_msg_sl` as the same WOTS+C instance can sign a message only once, but in a misuse scenario where the same message is queried for a signature under the same state, producing exactly the same signature will not constitute a forgery.
+We remove the randomization input option for the stateful path compared to `PRF_msg_sl` as the same WOTS+C instance can sign a message only once, but in a misuse scenario where the same message is queried for a signature under the same state, producing exactly the same signature will not constitute a forgery, unless the secret key has been tampered with between signings.
 
 The leaf position is encoded as one byte of height followed by eight bytes of index, matching the prefix of a [stateful address](#stateful-adrs-format).
 
