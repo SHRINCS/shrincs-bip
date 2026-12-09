@@ -996,7 +996,7 @@ The remaining 12 bytes are always zero padding.
 A _pseudorandom function_ produces output indistinguishable from random to anyone who does not know its key.
 SHRINCS instantiates its two pseudorandom functions as _keyed hash functions_, that is, hash functions that take a dedicated key input alongside the message.
 Both are keyed by a secret: `PRF` is keyed by `sk_seed` and derives secret key material, while `PRF_msg` is keyed by `sk_prf` and derives the per-message randomizer.
-`PRF_msg` comes in a stateless and a stateful variant, `PRF_msg_sl` and `PRF_msg_sf`, both built on HMAC-SHA-256[^hmac], which we invoke as the function `hmac_sha256(key, message)`.
+`PRF_msg` comes in a stateless and a stateful variant, `PRF_msg_sl` and `PRF_msg_sf`, both built on HMAC-SHA256[^hmac], which we invoke as the function `hmac_sha256(key, message)`.
 
 ##### `hmac_sha256(...)`
 
