@@ -2,11 +2,11 @@ PYTHON       ?= python3
 MYPY         ?= mypy
 MYPY_TARGETS ?= impl tests
 
-.PHONY: all test unit integration fuzz lint template vectors clean bip-shrincs
+.PHONY: all test unit integration fuzz compat lint template vectors clean bip-shrincs
 
 all: test lint template vectors
 
-test: unit integration fuzz
+test: unit integration fuzz compat
 
 unit:
 	PYTHON=$(PYTHON) ./run_tests.sh unit
@@ -17,6 +17,9 @@ integration:
 fuzz:
 	PYTHON=$(PYTHON) ./run_tests.sh fuzz
 
+compat:
+	PYTHON=$(PYTHON) ./run_tests.sh compat
+
 lint:
 	$(MYPY) $(MYPY_TARGETS) --check-untyped-defs
 
@@ -26,9 +29,11 @@ template:
 vectors:
 	$(PYTHON) ./gen_test_vectors.py
 
+# third_party holds the cached SPHINCS+ clone, its build output, and the downloaded
+# NIST test vectors.
 clean:
 	find . -type d -name __pycache__ -prune -exec rm -rf {} +
-	rm -rf .mypy_cache SHRINCS.new.md
+	rm -rf .mypy_cache SHRINCS.new.md third_party
 
 bip-shrincs: template
 	rm -rf bips
