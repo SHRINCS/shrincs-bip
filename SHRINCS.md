@@ -483,7 +483,7 @@ They are inert in the implementation, and the sizes they state are requirements 
 - `tuple[...]` is a fixed group of values of the given types, in that order, returned by the functions which produce more than one.
   Each element is written into the field its caller gives it, so the group has no size of its own.
 - `Union[T, U]` is a value of one of the given types.
-  For signatures, the length tells the reader which.
+  For signatures, the indicator byte tells the reader which.
 - `Optional[T]` is either a value of type `T` or `None`.
 - `Result[T, E]` is either a bare value of type `T` or `Err(error)` with an error of type `E`.
   The errors `InvalidFxmssStructure` and `WotsCGrindExhausted` carry no fields.
