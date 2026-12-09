@@ -1589,8 +1589,11 @@ The hash function ensures the surjective mapping of messages to index-sets is on
 If the mapping were not one-way, an attacker could work backwards to find other messages valid under the same signature.
 
 Eventually the signer finds a counter which maps the message to a set of indexes that sum to `WOTS_C_CONSTANT_SUM`.
+The signer MUST use the smallest such counter, so that grinding is deterministic.
+A parallel search can find a larger counter first, and must not return it.
 The signer writes this counter in the first two bytes of the WOTS+C signature, before the hash chain values.
 The verifier rejects counters which don't map the message to a constant-sum index-set.
+It accepts every counter which does, so determinism protects the signer: signing the same message twice under one state with two different counters reveals two sets of chain values under one WOTS+C key.
 
 
 #### `wots_c_grind_to_constant_sum(...)`
