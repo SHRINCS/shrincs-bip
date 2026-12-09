@@ -36,5 +36,6 @@ bip-shrincs: template
 	cp SHRINCS.md bips/bip-XXXX.md
 	cp -r impl docs img bips/bip-XXXX
 	rm -r bips/bip-XXXX/impl/meta
+	rm bips/bip-XXXX/impl/__init__.py
 	find bips/bip-XXXX -type d -name __pycache__ -prune -exec rm -rf {} +
 	$(PYTHON) rewrite_bip_links.py
