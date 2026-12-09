@@ -14,7 +14,7 @@ from impl.shrincs import (
 )
 
 
-# The base `Address` declares no `to_bytes`, so the serializing subclasses are
+# The base `Address` declares no `serialize`, so the serializing subclasses are
 # named here for the type checker.
 ConcreteAddress = Union[
   WotsTwHash, WotsTwPrf, WotsTwPk, XmssTree,
@@ -32,8 +32,8 @@ class AddressSerializationTest(unittest.TestCase):
       + address_type.to_bytes(1)
       + payload
     )
-    self.assertEqual(address.to_bytes(), expected)
-    self.assertEqual(len(address.to_bytes()), 22)
+    self.assertEqual(address.serialize(), expected)
+    self.assertEqual(len(address.serialize()), 22)
 
   # Every one of the twelve `Address` subclasses must serialize
   # to exactly 22 bytes: the 9-byte common prefix (`height`, `index`), a
@@ -166,9 +166,9 @@ class AddressSerializationTest(unittest.TestCase):
   # collide, i.e. the type flag is part of the serialization.
   def test_address_types_are_distinguished(self):
     common = dict(height=0, index=0)
-    self.assertNotEqual(WotsCPk(**common).to_bytes(), WotsCGrind(**common).to_bytes())
-    self.assertNotEqual(WotsCGrind(**common).to_bytes(), FxmssTree(**common).to_bytes())
-    self.assertNotEqual(WotsCPk(**common).to_bytes(), FxmssTree(**common).to_bytes())
+    self.assertNotEqual(WotsCPk(**common).serialize(), WotsCGrind(**common).serialize())
+    self.assertNotEqual(WotsCGrind(**common).serialize(), FxmssTree(**common).serialize())
+    self.assertNotEqual(WotsCPk(**common).serialize(), FxmssTree(**common).serialize())
 
 
 if __name__ == "__main__":

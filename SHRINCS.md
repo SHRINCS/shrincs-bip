@@ -731,7 +731,7 @@ class WotsTwHash(Address):
   keypair_index: UInt32
   chain_index: UInt32
   hash_index: UInt32
-  def to_bytes(self) -> Bytes[22]:
+  def serialize(self) -> Bytes[22]:
     return self.pack(SL_WOTS_TW_HASH,
                      word1=self.keypair_index, word2=self.chain_index, word3=self.hash_index)
 
@@ -739,20 +739,20 @@ class WotsTwHash(Address):
 class WotsTwPrf(Address):
   keypair_index: UInt32
   chain_index: UInt32
-  def to_bytes(self) -> Bytes[22]:
+  def serialize(self) -> Bytes[22]:
     return self.pack(SL_WOTS_TW_PRF, word1=self.keypair_index, word2=self.chain_index)
 
 @dataclass(frozen=True)
 class WotsTwPk(Address):
   keypair_index: UInt32
-  def to_bytes(self) -> Bytes[22]:
+  def serialize(self) -> Bytes[22]:
     return self.pack(SL_WOTS_TW_PK, word1=self.keypair_index)
 
 @dataclass(frozen=True)
 class XmssTree(Address):
   tree_height: UInt32
   tree_index: UInt32
-  def to_bytes(self) -> Bytes[22]:
+  def serialize(self) -> Bytes[22]:
     return self.pack(SL_XMSS_TREE, word2=self.tree_height, word3=self.tree_index)
 
 @dataclass(frozen=True)
@@ -760,28 +760,28 @@ class ForsTree(Address):
   keypair_index: UInt32
   tree_height: UInt32
   tree_index: UInt32
-  def to_bytes(self) -> Bytes[22]:
+  def serialize(self) -> Bytes[22]:
     return self.pack(SL_FORS_TREE,
                      word1=self.keypair_index, word2=self.tree_height, word3=self.tree_index)
 
 @dataclass(frozen=True)
 class ForsRoots(Address):
   keypair_index: UInt32
-  def to_bytes(self) -> Bytes[22]:
+  def serialize(self) -> Bytes[22]:
     return self.pack(SL_FORS_ROOTS, word1=self.keypair_index)
 
 @dataclass(frozen=True)
 class ForsPrf(Address):
   keypair_index: UInt32
   tree_index: UInt32
-  def to_bytes(self) -> Bytes[22]:
+  def serialize(self) -> Bytes[22]:
     return self.pack(SL_FORS_PRF, word1=self.keypair_index, word3=self.tree_index)
 
 @dataclass(frozen=True)
 class WotsCHash(Address):
   chain_index: UInt32
   hash_index: UInt32
-  def to_bytes(self) -> Bytes[22]:
+  def serialize(self) -> Bytes[22]:
     return self.pack(SF_WOTS_C_HASH, word2=self.chain_index, word3=self.hash_index)
 
 @dataclass(frozen=True)
@@ -789,7 +789,7 @@ class WotsCPrf(Address):
   tree_balanced: bool
   tree_depth: UInt8
   chain_index: UInt32
-  def to_bytes(self) -> Bytes[22]:
+  def serialize(self) -> Bytes[22]:
     return self.pack(
       SF_WOTS_C_PRF,
       word1=(int(self.tree_balanced) << 24) + (self.tree_depth << 16),
@@ -798,17 +798,17 @@ class WotsCPrf(Address):
 
 @dataclass(frozen=True)
 class WotsCPk(Address):
-  def to_bytes(self) -> Bytes[22]:
+  def serialize(self) -> Bytes[22]:
     return self.pack(SF_WOTS_C_PK)
 
 @dataclass(frozen=True)
 class WotsCGrind(Address):
-  def to_bytes(self) -> Bytes[22]:
+  def serialize(self) -> Bytes[22]:
     return self.pack(SF_WOTS_C_GRIND)
 
 @dataclass(frozen=True)
 class FxmssTree(Address):
-  def to_bytes(self) -> Bytes[22]:
+  def serialize(self) -> Bytes[22]:
     return self.pack(SF_FXMSS_TREE)
 ```
 <!-- ADDRESS TYPES END -->
@@ -876,7 +876,7 @@ This function is only used in the stateless path, and by both the signer and the
 
 ```py
 def T_sl(pk_seed: Bytes[16], ADRS: WotsTwPk, M_l: Bytes[WOTS_TW_CHAINS_SIZE]) -> Bytes[16]:
-  return sha256(pk_seed + zeros(48) + ADRS.to_bytes() + M_l)[:16]
+  return sha256(pk_seed + zeros(48) + ADRS.serialize() + M_l)[:16]
 ```
 <!-- DOC END T_sl -->
 
@@ -898,7 +898,7 @@ This function is only used in the stateful path, and by both the signer and the 
 
 ```py
 def T_sf(pk_seed: Bytes[16], ADRS: WotsCPk, M_l: Bytes[WOTS_C_CHAINS_SIZE]) -> Bytes[16]:
-  return sha256(pk_seed + zeros(48) + ADRS.to_bytes() + M_l)[:16]
+  return sha256(pk_seed + zeros(48) + ADRS.serialize() + M_l)[:16]
 ```
 <!-- DOC END T_sf -->
 
@@ -920,7 +920,7 @@ This function is only used in the stateless path, and by both the signer and the
 
 ```py
 def T_k(pk_seed: Bytes[16], ADRS: ForsRoots, M_k: Bytes[SPHX_FORS_COUNT * 16]) -> Bytes[16]:
-  return sha256(pk_seed + zeros(48) + ADRS.to_bytes() + M_k)[:16]
+  return sha256(pk_seed + zeros(48) + ADRS.serialize() + M_k)[:16]
 ```
 <!-- DOC END T_k -->
 
@@ -942,7 +942,7 @@ This function is used in both stateful and stateless paths, and by both the sign
 
 ```py
 def F(pk_seed: Bytes[16], ADRS: Union[WotsTwHash, WotsCHash, ForsTree], M_1: Bytes[16]) -> Bytes[16]:
-  return sha256(pk_seed + zeros(48) + ADRS.to_bytes() + M_1)[:16]
+  return sha256(pk_seed + zeros(48) + ADRS.serialize() + M_1)[:16]
 ```
 <!-- DOC END F -->
 
@@ -964,7 +964,7 @@ This function is used in both stateful and stateless paths, and by both the sign
 
 ```py
 def H(pk_seed: Bytes[16], ADRS: Union[XmssTree, FxmssTree, ForsTree], M_2: Bytes[32]) -> Bytes[16]:
-  return sha256(pk_seed + zeros(48) + ADRS.to_bytes() + M_2)[:16]
+  return sha256(pk_seed + zeros(48) + ADRS.serialize() + M_2)[:16]
 ```
 <!-- DOC END H -->
 
@@ -987,7 +987,7 @@ This function is only used in the stateful path, and by both the signer and the 
 
 ```py
 def H_grind(pk_seed: Bytes[16], ADRS: WotsCGrind, digest: Bytes[32], counter: UInt16) -> Bytes[16]:
-  return sha256(pk_seed + zeros(48) + ADRS.to_bytes()[:10] + digest + zeros(8) + counter.to_bytes(2))[:16]
+  return sha256(pk_seed + zeros(48) + ADRS.serialize()[:10] + digest + zeros(8) + counter.to_bytes(2))[:16]
 ```
 <!-- DOC END H_grind -->
 
@@ -1044,7 +1044,7 @@ This function is used in both stateful and stateless paths, but only by the sign
 def PRF(
     pk_seed: Bytes[16], sk_seed: Bytes[16], ADRS: Union[WotsTwPrf, WotsCPrf, ForsPrf]
 ) -> Bytes[16]:
-  return sha256(pk_seed + zeros(48) + ADRS.to_bytes() + sk_seed)[:16]
+  return sha256(pk_seed + zeros(48) + ADRS.serialize() + sk_seed)[:16]
 ```
 <!-- DOC END PRF -->
 
