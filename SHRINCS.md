@@ -428,7 +428,7 @@ The FIPS-205 column gives the name of the parameter in FIPS-205.
 |:-:|:-:|:-:|:-:|:-:|
 | `WOTS_TW_CHAIN_COUNT1` | `len1` | <!-- CONST START WOTS_TW_CHAIN_COUNT1 -->32<!-- CONST END WOTS_TW_CHAIN_COUNT1 --> | `ceildiv(128, WOTS_TW_CHAIN_BITS)` | The number of Winternitz message chains per WOTS key. |
 | `WOTS_TW_CHECKSUM_MAX` | `max_checksum` | <!-- CONST START WOTS_TW_CHECKSUM_MAX -->480<!-- CONST END WOTS_TW_CHECKSUM_MAX --> | `WOTS_TW_CHAIN_COUNT1 * (2**WOTS_TW_CHAIN_BITS - 1)` | The maximum possible sum of Winternitz hash chain indexes. |
-| `WOTS_TW_CHAIN_COUNT2` | `len2` | <!-- CONST START WOTS_TW_CHAIN_COUNT2 -->3<!-- CONST END WOTS_TW_CHAIN_COUNT2 --> | `ceildiv(WOTS_TW_CHECKSUM_MAX.bit_length(), WOTS_TW_CHAIN_BITS)` | The number of Winternitz checksum chains per WOTS key. |
+| `WOTS_TW_CHAIN_COUNT2` | `len2` | <!-- CONST START WOTS_TW_CHAIN_COUNT2 -->3<!-- CONST END WOTS_TW_CHAIN_COUNT2 --> | the number of `WOTS_TW_CHAIN_BITS`-bit digits of `WOTS_TW_CHECKSUM_MAX`, as in SLH-DSA Algorithm 1[^slhdsa] | The number of Winternitz checksum chains per WOTS key. |
 | `WOTS_TW_CHAIN_COUNT` | `len` | <!-- CONST START WOTS_TW_CHAIN_COUNT -->35<!-- CONST END WOTS_TW_CHAIN_COUNT --> | `WOTS_TW_CHAIN_COUNT1 + WOTS_TW_CHAIN_COUNT2` | The overall number of Winternitz chains per WOTS key. |
 | `WOTS_TW_CHAINS_SIZE` | <sub>(Not named in FIPS-205)</sub> | <!-- CONST START WOTS_TW_CHAINS_SIZE -->560<!-- CONST END WOTS_TW_CHAINS_SIZE --> | `WOTS_TW_CHAIN_COUNT * 16` | The byte size of a full set of concatenated WOTS chain hashes.  |
 | `SPHX_XMSS_SIGNATURE_SIZE` | <sub>(Not named in FIPS-205)</sub> | <!-- CONST START SPHX_XMSS_SIGNATURE_SIZE -->704<!-- CONST END SPHX_XMSS_SIGNATURE_SIZE --> | `WOTS_TW_CHAINS_SIZE + 16 * SPHX_XMSS_HEIGHT` | The byte size of a serialized XMSS signature.  |
@@ -503,7 +503,6 @@ The specification uses the following operations and helper functions.
 - `a // b` divides the integer `a` by the positive integer `b`, rounding the quotient down.
 - `ceildiv(a, b)` divides the integer `a` by the positive integer `b`, rounding the quotient up.
 - `a % b` is the remainder `a - b * (a // b)` for a positive integer `b`.
-- `x.bit_length()` is the least non-negative integer `k` such that `x < 2**k`, for a non-negative integer `x`.
 - `sum(x)`: sums a sequence of numbers `x`.
 - `replicate(b, n)`: returns a bytestring of length `n` containing only the repeated byte `b`.
 - `zeros(n)`: returns a bytestring of length `n` containing only repeated zero bytes.
