@@ -68,6 +68,11 @@ def address_types_code() -> str:
   return ''.join(shrincs_source_lines[starts_at:ends_at])
 
 
+#  Functions which only wrap a call into the Python library. The specification
+#  defines them by reference, so their body is not shown.
+library_wrappers = ['sha256']
+
+
 class SpecFunction:
   """
   Data structure to document a SHRINCS specification function.
@@ -92,7 +97,10 @@ class SpecFunction:
       ends_at += 1
 
     signature = shrincs_code_lines[starts_at : body_start.lineno - 1]
-    self.codestring = '\n'.join(signature + shrincs_code_lines[body_from : ends_at])
+    if name in library_wrappers:
+      self.codestring = '\n'.join(signature).removesuffix(':')
+    else:
+      self.codestring = '\n'.join(signature + shrincs_code_lines[body_from : ends_at])
 
 
 regex_doc_start = r"^<!-- DOC START (\w+) -->\W*$"

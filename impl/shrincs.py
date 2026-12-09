@@ -29,6 +29,21 @@ def zeros(n: int) -> bytes:
 def concat(array: list[bytes]) -> bytes:
   return b''.join(array)
 
+def to_bytes(x: int, n: int) -> bytes:
+  """
+  Requires `0 <= x < 2**(8*n)`. Returns the `n`-byte big-endian encoding of
+  the integer `x`.
+  """
+  assert 0 <= x < 2**(8*n)
+
+  return x.to_bytes(n, "big")
+
+def from_bytes(s: bytes) -> int:
+  """
+  Returns the integer whose big-endian encoding is the byte string `s`.
+  """
+  return int.from_bytes(s, "big")
+
 def xor(s1: bytes, s2: bytes) -> bytes:
   """
   Requires `len(s1) == len(s2)`. Returns a byte string of the same length
@@ -94,7 +109,10 @@ SHRINCS_SECURITY_BITS      = 128
 #  Derived constants
 WOTS_TW_CHAIN_COUNT1          = ceildiv(128, WOTS_TW_CHAIN_BITS)
 WOTS_TW_CHECKSUM_MAX          = WOTS_TW_CHAIN_COUNT1 * (2**WOTS_TW_CHAIN_BITS - 1)
-WOTS_TW_CHAIN_COUNT2          = ceildiv(WOTS_TW_CHECKSUM_MAX.bit_length(), WOTS_TW_CHAIN_BITS)
+WOTS_TW_CHAIN_COUNT2          = 1 + sum(
+  1 for n in range(1, WOTS_TW_CHAIN_COUNT1)
+  if 2**(WOTS_TW_CHAIN_BITS * n) <= WOTS_TW_CHECKSUM_MAX
+)
 WOTS_TW_CHAIN_COUNT           = WOTS_TW_CHAIN_COUNT1 + WOTS_TW_CHAIN_COUNT2
 WOTS_TW_CHAINS_SIZE           = WOTS_TW_CHAIN_COUNT * 16
 WOTS_C_CHAIN_COUNT            = ceildiv(128, WOTS_C_CHAIN_BITS)
@@ -239,19 +257,19 @@ class Address:
     """
     Serializes the common prefix, address type, and three payload words to 22 bytes.
     """
-    return (self.height.to_bytes(1)
-            + self.index.to_bytes(8)
-            + address_type.to_bytes(1)
-            + word1.to_bytes(4)
-            + word2.to_bytes(4)
-            + word3.to_bytes(4))
+    return (to_bytes(self.height, 1)
+            + to_bytes(self.index, 8)
+            + to_bytes(address_type, 1)
+            + to_bytes(word1, 4)
+            + to_bytes(word2, 4)
+            + to_bytes(word3, 4))
 
 @dataclass(frozen=True)
 class WotsTwHash(Address):
   keypair_index: UInt32
   chain_index: UInt32
   hash_index: UInt32
-  def to_bytes(self) -> Bytes[22]:
+  def serialize(self) -> Bytes[22]:
     return self.pack(SL_WOTS_TW_HASH,
                      word1=self.keypair_index, word2=self.chain_index, word3=self.hash_index)
 
@@ -259,20 +277,20 @@ class WotsTwHash(Address):
 class WotsTwPrf(Address):
   keypair_index: UInt32
   chain_index: UInt32
-  def to_bytes(self) -> Bytes[22]:
+  def serialize(self) -> Bytes[22]:
     return self.pack(SL_WOTS_TW_PRF, word1=self.keypair_index, word2=self.chain_index)
 
 @dataclass(frozen=True)
 class WotsTwPk(Address):
   keypair_index: UInt32
-  def to_bytes(self) -> Bytes[22]:
+  def serialize(self) -> Bytes[22]:
     return self.pack(SL_WOTS_TW_PK, word1=self.keypair_index)
 
 @dataclass(frozen=True)
 class XmssTree(Address):
   tree_height: UInt32
   tree_index: UInt32
-  def to_bytes(self) -> Bytes[22]:
+  def serialize(self) -> Bytes[22]:
     return self.pack(SL_XMSS_TREE, word2=self.tree_height, word3=self.tree_index)
 
 @dataclass(frozen=True)
@@ -280,28 +298,28 @@ class ForsTree(Address):
   keypair_index: UInt32
   tree_height: UInt32
   tree_index: UInt32
-  def to_bytes(self) -> Bytes[22]:
+  def serialize(self) -> Bytes[22]:
     return self.pack(SL_FORS_TREE,
                      word1=self.keypair_index, word2=self.tree_height, word3=self.tree_index)
 
 @dataclass(frozen=True)
 class ForsRoots(Address):
   keypair_index: UInt32
-  def to_bytes(self) -> Bytes[22]:
+  def serialize(self) -> Bytes[22]:
     return self.pack(SL_FORS_ROOTS, word1=self.keypair_index)
 
 @dataclass(frozen=True)
 class ForsPrf(Address):
   keypair_index: UInt32
   tree_index: UInt32
-  def to_bytes(self) -> Bytes[22]:
+  def serialize(self) -> Bytes[22]:
     return self.pack(SL_FORS_PRF, word1=self.keypair_index, word3=self.tree_index)
 
 @dataclass(frozen=True)
 class WotsCHash(Address):
   chain_index: UInt32
   hash_index: UInt32
-  def to_bytes(self) -> Bytes[22]:
+  def serialize(self) -> Bytes[22]:
     return self.pack(SF_WOTS_C_HASH, word2=self.chain_index, word3=self.hash_index)
 
 @dataclass(frozen=True)
@@ -309,7 +327,7 @@ class WotsCPrf(Address):
   tree_balanced: bool
   tree_depth: UInt8
   chain_index: UInt32
-  def to_bytes(self) -> Bytes[22]:
+  def serialize(self) -> Bytes[22]:
     return self.pack(
       SF_WOTS_C_PRF,
       word1=(int(self.tree_balanced) << 24) + (self.tree_depth << 16),
@@ -318,17 +336,17 @@ class WotsCPrf(Address):
 
 @dataclass(frozen=True)
 class WotsCPk(Address):
-  def to_bytes(self) -> Bytes[22]:
+  def serialize(self) -> Bytes[22]:
     return self.pack(SF_WOTS_C_PK)
 
 @dataclass(frozen=True)
 class WotsCGrind(Address):
-  def to_bytes(self) -> Bytes[22]:
+  def serialize(self) -> Bytes[22]:
     return self.pack(SF_WOTS_C_GRIND)
 
 @dataclass(frozen=True)
 class FxmssTree(Address):
-  def to_bytes(self) -> Bytes[22]:
+  def serialize(self) -> Bytes[22]:
     return self.pack(SF_FXMSS_TREE)
 
 
@@ -376,7 +394,7 @@ def T_sl(pk_seed: Bytes[16], ADRS: WotsTwPk, M_l: Bytes[WOTS_TW_CHAINS_SIZE]) ->
 
   This function is only used in the stateless path, and by both the signer and the verifier.
   """
-  return sha256(pk_seed + zeros(48) + ADRS.to_bytes() + M_l)[:16]
+  return sha256(pk_seed + zeros(48) + ADRS.serialize() + M_l)[:16]
 
 def T_sf(pk_seed: Bytes[16], ADRS: WotsCPk, M_l: Bytes[WOTS_C_CHAINS_SIZE]) -> Bytes[16]:
   """
@@ -392,7 +410,7 @@ def T_sf(pk_seed: Bytes[16], ADRS: WotsCPk, M_l: Bytes[WOTS_C_CHAINS_SIZE]) -> B
 
   This function is only used in the stateful path, and by both the signer and the verifier.
   """
-  return sha256(pk_seed + zeros(48) + ADRS.to_bytes() + M_l)[:16]
+  return sha256(pk_seed + zeros(48) + ADRS.serialize() + M_l)[:16]
 
 def T_k(pk_seed: Bytes[16], ADRS: ForsRoots, M_k: Bytes[SPHX_FORS_COUNT * 16]) -> Bytes[16]:
   """
@@ -408,7 +426,7 @@ def T_k(pk_seed: Bytes[16], ADRS: ForsRoots, M_k: Bytes[SPHX_FORS_COUNT * 16]) -
 
   This function is only used in the stateless path, and by both the signer and the verifier.
   """
-  return sha256(pk_seed + zeros(48) + ADRS.to_bytes() + M_k)[:16]
+  return sha256(pk_seed + zeros(48) + ADRS.serialize() + M_k)[:16]
 
 def F(pk_seed: Bytes[16], ADRS: Union[WotsTwHash, WotsCHash, ForsTree], M_1: Bytes[16]) -> Bytes[16]:
   """
@@ -424,7 +442,7 @@ def F(pk_seed: Bytes[16], ADRS: Union[WotsTwHash, WotsCHash, ForsTree], M_1: Byt
 
   This function is used in both stateful and stateless paths, and by both the signer and the verifier.
   """
-  return sha256(pk_seed + zeros(48) + ADRS.to_bytes() + M_1)[:16]
+  return sha256(pk_seed + zeros(48) + ADRS.serialize() + M_1)[:16]
 
 def H(pk_seed: Bytes[16], ADRS: Union[XmssTree, FxmssTree, ForsTree], M_2: Bytes[32]) -> Bytes[16]:
   """
@@ -440,7 +458,7 @@ def H(pk_seed: Bytes[16], ADRS: Union[XmssTree, FxmssTree, ForsTree], M_2: Bytes
 
   This function is used in both stateful and stateless paths, and by both the signer and the verifier.
   """
-  return sha256(pk_seed + zeros(48) + ADRS.to_bytes() + M_2)[:16]
+  return sha256(pk_seed + zeros(48) + ADRS.serialize() + M_2)[:16]
 
 def H_grind(pk_seed: Bytes[16], ADRS: WotsCGrind, digest: Bytes[32], counter: UInt16) -> Bytes[16]:
   """
@@ -457,7 +475,7 @@ def H_grind(pk_seed: Bytes[16], ADRS: WotsCGrind, digest: Bytes[32], counter: UI
 
   This function is only used in the stateful path, and by both the signer and the verifier.
   """
-  return sha256(pk_seed + zeros(48) + ADRS.to_bytes()[:10] + digest + zeros(8) + counter.to_bytes(2))[:16]
+  return sha256(pk_seed + zeros(48) + ADRS.serialize()[:10] + digest + zeros(8) + to_bytes(counter, 2))[:16]
 
 def PRF(
     pk_seed: Bytes[16], sk_seed: Bytes[16], ADRS: Union[WotsTwPrf, WotsCPrf, ForsPrf]
@@ -475,7 +493,7 @@ def PRF(
 
   This function is used in both stateful and stateless paths, but only by the signer.
   """
-  return sha256(pk_seed + zeros(48) + ADRS.to_bytes() + sk_seed)[:16]
+  return sha256(pk_seed + zeros(48) + ADRS.serialize() + sk_seed)[:16]
 
 def H_msg_sl(R: Bytes[16], pk_seed: Bytes[16], sl_root: Bytes[16], M: bytes) -> Bytes[32]:
   """
@@ -520,7 +538,7 @@ def H_msg_sf(
 
   Note that `pk_seed` is not padded in this tweakable hash function.
   """
-  leaf = leaf_height.to_bytes(1) + leaf_index.to_bytes(8)
+  leaf = to_bytes(leaf_height, 1) + to_bytes(leaf_index, 8)
   return sha256(R + pk_seed + sha256(R + pk_seed + sf_root + leaf + M) + leaf)
 
 def PRF_msg_sl(sk_prf: Bytes[16], opt_rand: Bytes[16], M: bytes) -> Bytes[16]:
@@ -561,7 +579,7 @@ def PRF_msg_sf(
 
   This function is only used in the stateful path, and only by the signer.
   """
-  leaf = leaf_height.to_bytes(1) + leaf_index.to_bytes(8)
+  leaf = to_bytes(leaf_height, 1) + to_bytes(leaf_index, 8)
   return hmac_sha256(key=sk_prf + replicate(0xFF, 48), message=pk_seed + leaf + M)[:16]
 
 
@@ -670,7 +688,7 @@ def wots_tw_message_to_indexes_alt(message: Bytes[16]) -> Array[UInt16, WOTS_TW_
   SPHX_WOTS_CHECKSUM_BYTE_LEN = ceildiv(WOTS_TW_CHAIN_COUNT2 * WOTS_TW_CHAIN_BITS, 8)
   msg_indexes = base_2b(message, WOTS_TW_CHAIN_BITS, WOTS_TW_CHAIN_COUNT1)
   checksum = (WOTS_TW_CHECKSUM_MAX - sum(msg_indexes)) << SPHX_WOTS_CHECKSUM_SHIFT
-  checksum_bytes = checksum.to_bytes(SPHX_WOTS_CHECKSUM_BYTE_LEN)
+  checksum_bytes = to_bytes(checksum, SPHX_WOTS_CHECKSUM_BYTE_LEN)
   checksum_indexes = base_2b(checksum_bytes, WOTS_TW_CHAIN_BITS, WOTS_TW_CHAIN_COUNT2)
   return msg_indexes + checksum_indexes
 
@@ -912,7 +930,7 @@ def wots_c_sign(
     signature[i] = wots_c_chain_iter(
       sk, 0, indexes[i], pk_seed, node_height, node_index, i
     )
-  return counter.to_bytes(2) + concat(signature)
+  return to_bytes(counter, 2) + concat(signature)
 
 def wots_c_pubkey_from_sig(
     signature: Bytes[2 + WOTS_C_CHAINS_SIZE],
@@ -936,7 +954,7 @@ def wots_c_pubkey_from_sig(
 
   This function is only used in the stateful path, and only by the verifier.
   """
-  counter = int.from_bytes(signature[0:2])
+  counter = from_bytes(signature[0:2])
   indexes = wots_c_map_digest(pk_seed, message_digest, node_height, node_index, counter)
 
   # Reject if counter doesn't satisfy the constant-sum requirement.
@@ -1506,8 +1524,8 @@ def slh_dsa_digest_message(
 
   leaf_index_digest = digest[FORS_DIGEST_SIZE + SPHX_DIGEST_TREE_INDEX_SIZE : SPHX_DIGEST_PREFIX_SIZE]
 
-  tree_index = int.from_bytes(tree_index_digest) % (2**SPHX_TREE_INDEX_BITS)
-  leaf_index = int.from_bytes(leaf_index_digest) % (2**SPHX_XMSS_HEIGHT)
+  tree_index = from_bytes(tree_index_digest) % (2**SPHX_TREE_INDEX_BITS)
+  leaf_index = from_bytes(leaf_index_digest) % (2**SPHX_XMSS_HEIGHT)
   return (fors_digest, tree_index, leaf_index)
 
 
@@ -1546,7 +1564,7 @@ def slh_dsa_sign(
 
   Corresponds to SLH-DSA Algorithm 22[^slhdsa].
   """
-  contextualized_msg = (0).to_bytes(1) + len(ctx).to_bytes(1) + ctx + message
+  contextualized_msg = to_bytes(0, 1) + to_bytes(len(ctx), 1) + ctx + message
 
   if opt_rand is None:
     opt_rand = pk_seed # deterministic mode
@@ -1588,7 +1606,7 @@ def slh_dsa_verify(
 
   Corresponds to SLH-DSA Algorithm 24[^slhdsa].
   """
-  contextualized_msg = (0).to_bytes(1) + len(ctx).to_bytes(1) + ctx + message
+  contextualized_msg = to_bytes(0, 1) + to_bytes(len(ctx), 1) + ctx + message
 
   if len(signature) != SPHX_SIGNATURE_SIZE:
     return False
@@ -1774,14 +1792,14 @@ def shrincs_sign(
   # Stateless signing path.
   if leaf_position is None:
     # Bind the stateless signature to the stateful keypair.
-    return bytes([FXMSS_HEIGHT]) + slh_dsa_sign(sf_root + message, ctx, sk_seed, sk_prf, pk_seed, sl_root, opt_rand)
+    return to_bytes(FXMSS_HEIGHT, 1) + slh_dsa_sign(sf_root + message, ctx, sk_seed, sk_prf, pk_seed, sl_root, opt_rand)
 
   # Stateful signing path.
   leaf_index, leaf_height = leaf_position
 
   # Bind the stateful signature to the stateless keypair and context in the
   # same manner as the stateless component.
-  bound_message = (0).to_bytes(1) + len(ctx).to_bytes(1) + ctx + sl_root + message
+  bound_message = to_bytes(0, 1) + to_bytes(len(ctx), 1) + ctx + sl_root + message
 
   R = PRF_msg_sf(sk_prf, pk_seed, leaf_height, leaf_index, bound_message)
 
@@ -1797,9 +1815,9 @@ def shrincs_sign(
 
   leaf_depth = FXMSS_HEIGHT - leaf_height
   # Encode the leaf index using the byte width of 2**min(leaf_depth, FXMSS_INDEX_BITS) - 1.
-  leaf_index_bytes = leaf_index.to_bytes(ceildiv(min(leaf_depth, FXMSS_INDEX_BITS), 8))
+  leaf_index_bytes = to_bytes(leaf_index, ceildiv(min(leaf_depth, FXMSS_INDEX_BITS), 8))
 
-  return bytes([leaf_height]) + R + leaf_index_bytes + fxmss_signature
+  return to_bytes(leaf_height, 1) + R + leaf_index_bytes + fxmss_signature
 
 def shrincs_verify(
     message: Bytes[:2**61 - 384], signature: bytes, ctx: Bytes[:255], shrincs_pubkey: Bytes[48]
@@ -1859,7 +1877,7 @@ def shrincs_verify(
     leaf_height = indicator
     leaf_depth = FXMSS_HEIGHT - leaf_height
     leaf_index_size = ceildiv(min(leaf_depth, FXMSS_INDEX_BITS), 8)
-    leaf_index = int.from_bytes(signature[17 : 17+leaf_index_size])
+    leaf_index = from_bytes(signature[17 : 17+leaf_index_size])
 
     # At the index width or deeper, every encoded index fits and the bound would overflow.
     if leaf_depth < FXMSS_INDEX_BITS and leaf_index >= 2**leaf_depth:
@@ -1873,7 +1891,7 @@ def shrincs_verify(
 
     # Stateful signatures must be bound to the stateless keypair and context
     # in the same manner as the stateless component.
-    bound_message = (0).to_bytes(1) + len(ctx).to_bytes(1) + ctx + sl_root + message
+    bound_message = to_bytes(0, 1) + to_bytes(len(ctx), 1) + ctx + sl_root + message
 
     message_digest = H_msg_sf(
       R, pk_seed, sf_root, leaf_height, leaf_index, bound_message
