@@ -512,6 +512,10 @@ The specification uses the following operations and helper functions.
 - `+` also denotes concatenation for byte strings and lists.
 - `xs * n` also repeats the list `xs` `n` times, for `n >= 0`.
 - `concat(array)`: concatenates an array of byte strings.
+- `x[i]` is the element of `x` at index `i`, counting from `0`, and `x[a:b]` is the part of `x` from index `a` up to but not including `b`.
+  A bound left out, as in `x[:b]` or `x[a:]`, is the start or the end of `x`.
+- `a, b = x` assigns the two elements of `x` to `a` and `b`, in order.
+- `isinstance(x, Err)` is true if the `Result` value `x` is an `Err`, and false if it is a bare value.
 
 For a local variable `x` holding an integer or a byte string, `x op= y` assigns the result of `x op y` to `x`.
 
