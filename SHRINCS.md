@@ -417,7 +417,7 @@ We show formulas for how these are computed, using the integer operations define
 | `WOTS_C_CONSTANT_SUM` | <!-- CONST START WOTS_C_CONSTANT_SUM -->240<!-- CONST END WOTS_C_CONSTANT_SUM --> | `ceildiv((WOTS_C_CHAIN_COUNT - 1) * (2**WOTS_C_CHAIN_BITS - 1) + 2**WOTS_C_CHAIN_BITS - 2**(WOTS_C_CHAIN_BITS * WOTS_C_CHAIN_COUNT - 128), 2)` | The most likely sum for Winternitz hash chain indexes. |
 |`FXMSS_SIGNATURE_SIZE_MIN`| <!-- CONST START FXMSS_SIGNATURE_SIZE_MIN -->530<!-- CONST END FXMSS_SIGNATURE_SIZE_MIN --> | `2 + WOTS_C_CHAINS_SIZE + 16` | The minimum byte size of an FXMSS signature. |
 |`FXMSS_SIGNATURE_SIZE_MAX`| <!-- CONST START FXMSS_SIGNATURE_SIZE_MAX -->4594<!-- CONST END FXMSS_SIGNATURE_SIZE_MAX --> | `2 + WOTS_C_CHAINS_SIZE + 16 * FXMSS_HEIGHT` | The maximum byte size of an FXMSS signature. |
-|`SHRINCS_SF_SIGNATURE_SIZE_MIN`| <!-- CONST START SHRINCS_SF_SIGNATURE_SIZE_MIN -->548<!-- CONST END SHRINCS_SF_SIGNATURE_SIZE_MIN --> | `1 + 16 + 1 + FXMSS_SIGNATURE_SIZE_MIN` | The minimum byte size of a stateful SHRINCS signature: a randomizer, a leaf index, and an FXMSS signature. |
+|`SHRINCS_SF_SIGNATURE_SIZE_MIN`| <!-- CONST START SHRINCS_SF_SIGNATURE_SIZE_MIN -->548<!-- CONST END SHRINCS_SF_SIGNATURE_SIZE_MIN --> | `1 + 16 + 1 + FXMSS_SIGNATURE_SIZE_MIN` | The minimum byte size of a stateful SHRINCS signature: an indicator byte, a randomizer, a leaf index, and an FXMSS signature. |
 |`SHRINCS_SF_SIGNATURE_SIZE_MAX`| <!-- CONST START SHRINCS_SF_SIGNATURE_SIZE_MAX -->4619<!-- CONST END SHRINCS_SF_SIGNATURE_SIZE_MAX --> | `1 + 16 + 8 + FXMSS_SIGNATURE_SIZE_MAX` | The maximum byte size of a stateful SHRINCS signature. Must stay below `SHRINCS_SL_SIGNATURE_SIZE`, so that the two signature shapes remain distinguishable by length. |
 
 #### Stateless Constants
@@ -483,7 +483,7 @@ They are inert in the implementation, and the sizes they state are requirements 
 - `tuple[...]` is a fixed group of values of the given types, in that order, returned by the functions which produce more than one.
   Each element is written into the field its caller gives it, so the group has no size of its own.
 - `Union[T, U]` is a value of one of the given types.
-  For signatures, the length tells the reader which.
+  For signatures, the indicator byte tells the reader which.
 - `Optional[T]` is either a value of type `T` or `None`.
 - `Result[T, E]` is either a bare value of type `T` or `Err(error)` with an error of type `E`.
   The errors `InvalidFxmssStructure` and `WotsCGrindExhausted` carry no fields.
@@ -1219,7 +1219,7 @@ The following two sections describe a pair of related one-time signature schemes
 - WOTS-TW is used for the stateless signing path.
 
 Both WOTS-TW and WOTS+C are variants of the original _Winternitz one-time signature scheme_ (WOTS),[^merkle] but each has a distinct performance profile and features.
-WOTS-TW is standardized in SLH-DSA[^slhdsa] and so we use it to preserve compatibility.
+WOTS-TW is standardized in SLH-DSA[^slhdsa], which calls it WOTS+, and so we use it to preserve compatibility.
 WOTS+C produces shorter signatures with faster and constant-work verification, but is not compatible with SLH-DSA and so we only use it on the stateful path where compatibility is not a concern.
 WOTS+C can also technically fail when signing, a rare edge case which parameters must be carefully engineered to avoid.
 See [On Signing Fallibility](#on-signing-fallibility).
@@ -1258,7 +1258,8 @@ Each scheme therefore has its own chaining function, which sets that type itself
 <!-- DOC START wots_tw_chain_iter -->
 The WOTS-TW hash chain iteration function. Iterates the hash chain from index `start` to `stop`,
 returning the node at index `stop`. Each step is tweaked by the address of the
-chain, with the hash index set to that step.
+chain, with the hash index set to that step. Algorithm 5 takes a start index `i` and a number
+of steps `s` instead: `start` is `i` and `stop` is `i + s`.
 
 - Inputs:
   - `node`: a 16-byte hash.
