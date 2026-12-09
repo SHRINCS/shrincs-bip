@@ -1833,9 +1833,6 @@ def shrincs_verify(
 
   This function is used only by the verifier.
   """
-  if len(shrincs_pubkey) != 48:
-    return False
-
   pk_seed = shrincs_pubkey[0:16]
   sl_root = shrincs_pubkey[16:32]
   sf_root = shrincs_pubkey[32:48]

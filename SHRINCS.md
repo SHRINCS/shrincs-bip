@@ -3160,9 +3160,6 @@ This function is used only by the verifier.
 def shrincs_verify(
     message: Bytes[:2**61 - 384], signature: bytes, ctx: Bytes[:255], shrincs_pubkey: Bytes[48]
 ) -> bool:
-  if len(shrincs_pubkey) != 48:
-    return False
-
   pk_seed = shrincs_pubkey[0:16]
   sl_root = shrincs_pubkey[16:32]
   sf_root = shrincs_pubkey[32:48]
