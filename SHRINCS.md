@@ -2234,12 +2234,12 @@ The requirements for a custom shape are as follows.
 
 - `|L| <= 2**64`.
 - `L` must not contain the root node `r`.
-- The sets `L` and `I` must be fixed by the `depth` byte and key at key generation time, and must never change for that key.
+- The sets `L` and `I` must be fully determined by the `shape` and `depth` bytes at key generation time, and must never change for that key.
 - The sets `L` and `I` must not intersect, i.e. an FXMSS node can be a leaf node _or_ an internal node, but not both.
 - Every node in `I` must have exactly two child nodes.
 - For every leaf node `(height, index)` in `L`, there must be a valid path through nodes in the union `L ∪ I`, back to `r`.
 
-A custom shape must have an accompanying _leaf selection function,_ which is a pure function of the `depth` byte and a non-negative `state_ctr < |L|`.
+A custom shape must have an accompanying _leaf selection function,_ which is a pure function of the `shape` and `depth` bytes, and a non-negative `state_ctr < |L|`.
 A leaf selection function _must_ be a _bijection_ between state counters in `[0 ... |L|-1]` and leaf nodes in `L`.
 It must return a failure signal for any other state counters not in `[0 ... |L|-1]`.
 The leaf selection function _may_ vary between SHRINCS key pairs, but it _must_ be fixed at key generation, so that no WOTS+C leaf is ever reused as long as the state counter is handled safely.
