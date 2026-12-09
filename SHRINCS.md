@@ -2232,6 +2232,7 @@ Nodes in `L` have no children.
 
 The requirements for a custom shape are as follows.
 
+- `|L| <= 2**64`.
 - `L` must not contain the root node `r`.
 - The sets `L` and `I` must be fixed by the `depth` byte and key at key generation time, and must never change for that key.
 - The sets `L` and `I` must not intersect, i.e. an FXMSS node can be a leaf node _or_ an internal node, but not both.
