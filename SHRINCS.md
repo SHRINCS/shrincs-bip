@@ -2135,6 +2135,7 @@ A _tree structure_ for FXMSS is encoded as a tuple of two numbers: ***shape*** a
 
 These two parameters define the FXMSS _tree structure_.
 
+The shape and depth bytes will be encoded in the serialized SHRINCS secret key.
 Implementations importing a SHRINCS secret key MUST use its encoded shape and depth when reconstructing the FXMSS tree.
 The serialized key does not contain the state counter. If correct state is unavailable, the signer MUST use only the stateless signing path (see [On Managing State](#on-managing-state)).
 
