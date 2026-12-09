@@ -778,6 +778,35 @@ def wots_tw_pubkey_from_sig(
 
   return T_sl(pk_seed, WotsTwPk(layer, tree_address, keypair_index), concat(wots_pk))
 
+def wots_c_map_digest(
+    pk_seed: Bytes[16],
+    message_digest: Bytes[32],
+    node_height: UInt8,
+    node_index: UInt64,
+    counter: UInt16,
+) -> Optional[Array[UInt16, WOTS_C_CHAIN_COUNT]]:
+  """
+  The WOTS+C digest map function. Evaluates a grinding `counter` and returns the constant-sum
+  index set it yields, or null if the counter is invalid.
+
+  - Inputs:
+    - `pk_seed`: a 16-byte public seed.
+    - `message_digest`: a 32-byte intermediate message digest (from `H_msg_sf`).
+    - `node_height`: an 8-bit unsigned integer, the height of the WOTS+C leaf in the FXMSS tree.
+    - `node_index`: a 64-bit unsigned integer, the index of the WOTS+C leaf in the FXMSS tree.
+    - `counter`: a 16-bit unsigned integer.
+  - Output:
+    - a constant-sum set of hash chain indexes (`WOTS_C_CHAIN_COUNT` `WOTS_C_CHAIN_BITS`-bit unsigned integers), or null.
+
+  This function is only used in the stateful path, and by both the signer and the verifier.
+  """
+  hashed = H_grind(pk_seed, WotsCGrind(node_height, node_index), message_digest, counter)
+  indexes = base_2b(hashed, WOTS_C_CHAIN_BITS, WOTS_C_CHAIN_COUNT)
+  if sum(indexes) == WOTS_C_CONSTANT_SUM:
+    return indexes
+  else:
+    return None
+
 def wots_c_grind_to_constant_sum(
     pk_seed: Bytes[16], message_digest: Bytes[32], node_height: UInt8, node_index: UInt64
 ) -> Result[tuple[UInt16, Array[UInt16, WOTS_C_CHAIN_COUNT]], WotsCGrindExhausted]:
@@ -797,43 +826,12 @@ def wots_c_grind_to_constant_sum(
 
   This function is only used in the stateful path, and only by the signer.
   """
-  ADRS = WotsCGrind(node_height, node_index)
   for i in range(2**16):
-    hashed = H_grind(pk_seed, ADRS, message_digest, i)
-    indexes = base_2b(hashed, WOTS_C_CHAIN_BITS, WOTS_C_CHAIN_COUNT)
-    if sum(indexes) == WOTS_C_CONSTANT_SUM:
+    indexes = wots_c_map_digest(pk_seed, message_digest, node_height, node_index, i)
+    if indexes is not None:
       return (i, indexes)
 
   return Err(WotsCGrindExhausted()) # practically impossible
-
-def wots_c_map_digest(
-    pk_seed: Bytes[16],
-    message_digest: Bytes[32],
-    node_height: UInt8,
-    node_index: UInt64,
-    counter: UInt16,
-) -> Optional[Array[UInt16, WOTS_C_CHAIN_COUNT]]:
-  """
-  The WOTS+C digest validation function. Evaluates a signature's grinding `counter` and returns the
-  constant-sum index set it yields, or null if the counter is invalid.
-
-  - Inputs:
-    - `pk_seed`: a 16-byte public seed.
-    - `message_digest`: a 32-byte intermediate message digest (from `H_msg_sf`).
-    - `node_height`: an 8-bit unsigned integer, the height of the WOTS+C leaf in the FXMSS tree.
-    - `node_index`: a 64-bit unsigned integer, the index of the WOTS+C leaf in the FXMSS tree.
-    - `counter`: a 16-bit unsigned integer.
-  - Output:
-    - a constant-sum set of hash chain indexes (`WOTS_C_CHAIN_COUNT` `WOTS_C_CHAIN_BITS`-bit unsigned integers), or null.
-
-  This function is only used in the stateful path, and only by the verifier.
-  """
-  hashed = H_grind(pk_seed, WotsCGrind(node_height, node_index), message_digest, counter)
-  indexes = base_2b(hashed, WOTS_C_CHAIN_BITS, WOTS_C_CHAIN_COUNT)
-  if sum(indexes) == WOTS_C_CONSTANT_SUM:
-    return indexes
-  else:
-    return None
 
 def wots_c_pubkey_gen(
     sk_seed: Bytes[16],
