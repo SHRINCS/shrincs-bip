@@ -580,7 +580,8 @@ def wots_tw_chain_iter(
   """
   The WOTS-TW hash chain iteration function. Iterates the hash chain from index `start` to `stop`,
   returning the node at index `stop`. Each step is tweaked by the address of the
-  chain, with the hash index set to that step.
+  chain, with the hash index set to that step. Algorithm 5 takes a start index `i` and a number
+  of steps `s` instead: `start` is `i` and `stop` is `i + s`.
 
   - Inputs:
     - `node`: a 16-byte hash.
