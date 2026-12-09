@@ -306,13 +306,13 @@ class WotsCHash(Address):
 
 @dataclass(frozen=True)
 class WotsCPrf(Address):
-  tree_balanced: bool
+  tree_shape: UInt8
   tree_depth: UInt8
   chain_index: UInt32
   def to_bytes(self) -> Bytes[22]:
     return self.pack(
       SF_WOTS_C_PRF,
-      word1=(int(self.tree_balanced) << 24) + (self.tree_depth << 16),
+      word1=(self.tree_shape << 24) + (self.tree_depth << 16),
       word2=self.chain_index,
     )
 
@@ -839,7 +839,7 @@ def wots_c_pubkey_gen(
     pk_seed: Bytes[16],
     node_height: UInt8,
     node_index: UInt64,
-    tree_balanced: bool,
+    tree_shape: UInt8,
     tree_depth: UInt8,
 ) -> Bytes[16]:
   """
@@ -851,8 +851,7 @@ def wots_c_pubkey_gen(
     - `pk_seed`: a 16-byte public seed.
     - `node_height`: an 8-bit unsigned integer, the height of the WOTS+C leaf in the FXMSS tree.
     - `node_index`: a 64-bit unsigned integer, the index of the WOTS+C leaf in the FXMSS tree.
-    - `tree_balanced`: a boolean, true for a balanced (BXMSS) tree and false for an
-      unbalanced (UXMSS) tree.
+    - `tree_shape`: an 8-bit unsigned integer, the FXMSS tree shape.
     - `tree_depth`: an 8-bit unsigned integer, the depth of the FXMSS tree.
   - Output:
     - a 16-byte hash representing the WOTS+C public key.
@@ -863,7 +862,7 @@ def wots_c_pubkey_gen(
   for i in range(WOTS_C_CHAIN_COUNT):
     sk = PRF(
       pk_seed, sk_seed,
-      WotsCPrf(node_height, node_index, tree_balanced, tree_depth, i)
+      WotsCPrf(node_height, node_index, tree_shape, tree_depth, i)
     )
     wots_pk[i] = wots_c_chain_iter(
       sk, 0, 2**WOTS_C_CHAIN_BITS - 1, pk_seed, node_height, node_index, i
@@ -877,7 +876,7 @@ def wots_c_sign(
     pk_seed: Bytes[16],
     node_height: UInt8,
     node_index: UInt64,
-    tree_balanced: bool,
+    tree_shape: UInt8,
     tree_depth: UInt8,
 ) -> Result[Bytes[2 + WOTS_C_CHAINS_SIZE], WotsCGrindExhausted]:
   """
@@ -890,8 +889,7 @@ def wots_c_sign(
     - `pk_seed`: a 16-byte public seed.
     - `node_height`: an 8-bit unsigned integer, the height of the WOTS+C leaf in the FXMSS tree.
     - `node_index`: a 64-bit unsigned integer, the index of the WOTS+C leaf in the FXMSS tree.
-    - `tree_balanced`: a boolean, true for a balanced (BXMSS) tree and false for an
-      unbalanced (UXMSS) tree.
+    - `tree_shape`: an 8-bit unsigned integer, the FXMSS tree shape.
     - `tree_depth`: an 8-bit unsigned integer, the depth of the FXMSS tree.
   - Output:
     - a `2 + WOTS_C_CHAINS_SIZE`-byte signature, or `Err(WotsCGrindExhausted())`.
@@ -908,7 +906,7 @@ def wots_c_sign(
   for i in range(WOTS_C_CHAIN_COUNT):
     sk = PRF(
       pk_seed, sk_seed,
-      WotsCPrf(node_height, node_index, tree_balanced, tree_depth, i)
+      WotsCPrf(node_height, node_index, tree_shape, tree_depth, i)
     )
     signature[i] = wots_c_chain_iter(
       sk, 0, indexes[i], pk_seed, node_height, node_index, i
@@ -1151,7 +1149,7 @@ def fxmss_node(
     node_index: UInt64,
     node_height: UInt8,
     pk_seed: Bytes[16],
-    tree_balanced: bool,
+    tree_shape: UInt8,
     tree_depth: UInt8,
 ) -> Bytes[16]:
   """
@@ -1163,30 +1161,32 @@ def fxmss_node(
     - `node_index`: a 64-bit unsigned integer, the index (from the left) of the node in the FXMSS layer.
     - `node_height`: an 8-bit unsigned integer, equal to `FXMSS_HEIGHT` minus the depth of the node.
     - `pk_seed`: a 16-byte public seed.
-    - `tree_balanced`: a boolean, true for a balanced (BXMSS) tree and false for an
-      unbalanced (UXMSS) tree.
+    - `tree_shape`: an 8-bit unsigned integer, the FXMSS tree shape, either
+      `FXMSS_SHAPE_UNBALANCED` or `FXMSS_SHAPE_BALANCED`.
     - `tree_depth`: an 8-bit unsigned integer, the depth of the FXMSS tree.
   - Output:
     - a 16-byte FXMSS node hash.
 
   This function is only used in the stateful path, and only by the signer.
   """
+  assert tree_shape == FXMSS_SHAPE_UNBALANCED or tree_shape == FXMSS_SHAPE_BALANCED
+
   node_depth = FXMSS_HEIGHT - node_height
 
   # Leaves are at the bottom layer or right children on the unbalanced spine.
-  if node_depth == tree_depth or (not tree_balanced and node_index == 1):
+  if node_depth == tree_depth or (tree_shape == FXMSS_SHAPE_UNBALANCED and node_index == 1):
     return wots_c_pubkey_gen(
-      sk_seed, pk_seed, node_height, node_index, tree_balanced, tree_depth
+      sk_seed, pk_seed, node_height, node_index, tree_shape, tree_depth
     )
 
   # Recursively derive the left/right child nodes.
   lchild_index = node_index << 1
   child_height = node_height - 1
   lchild = fxmss_node(
-    sk_seed, lchild_index, child_height, pk_seed, tree_balanced, tree_depth
+    sk_seed, lchild_index, child_height, pk_seed, tree_shape, tree_depth
   )
   rchild = fxmss_node(
-    sk_seed, lchild_index + 1, child_height, pk_seed, tree_balanced, tree_depth
+    sk_seed, lchild_index + 1, child_height, pk_seed, tree_shape, tree_depth
   )
 
   # Compute and return the parent node.
@@ -1198,7 +1198,7 @@ def fxmss_sign(
     leaf_index: UInt64,
     leaf_height: UInt8,
     pk_seed: Bytes[16],
-    tree_balanced: bool,
+    tree_shape: UInt8,
     tree_depth: UInt8,
 ) -> Result[Bytes[FXMSS_SIGNATURE_SIZE_MIN:FXMSS_SIGNATURE_SIZE_MAX], WotsCGrindExhausted]:
   """
@@ -1211,24 +1211,26 @@ def fxmss_sign(
     - `leaf_index`: a 64-bit unsigned integer, the index (from the left) of the signing leaf in the FXMSS layer.
     - `leaf_height`: an 8-bit unsigned integer, equal to `FXMSS_HEIGHT` minus the depth of the signing leaf.
     - `pk_seed`: a 16-byte public seed.
-    - `tree_balanced`: a boolean, true for a balanced (BXMSS) tree and false for an
-      unbalanced (UXMSS) tree.
+    - `tree_shape`: an 8-bit unsigned integer, the FXMSS tree shape, either
+      `FXMSS_SHAPE_UNBALANCED` or `FXMSS_SHAPE_BALANCED`.
     - `tree_depth`: an 8-bit unsigned integer, the depth of the FXMSS tree.
   - Output:
     - a `2 + 16 * (WOTS_C_CHAIN_COUNT + FXMSS_HEIGHT - leaf_height)`-byte signature, or `Err(WotsCGrindExhausted())`.
 
   This function is only used in the stateful path, and only by the signer.
   """
+  assert tree_shape == FXMSS_SHAPE_UNBALANCED or tree_shape == FXMSS_SHAPE_BALANCED
+
   leaf_depth = FXMSS_HEIGHT - leaf_height
 
   # Validate the leaf is positioned correctly for the specified tree structure.
-  if tree_balanced:
+  if tree_shape == FXMSS_SHAPE_BALANCED:
     assert leaf_depth == tree_depth
   else:
     assert leaf_index == 1 or leaf_depth == tree_depth
 
   sig = wots_c_sign(
-    message_digest, sk_seed, pk_seed, leaf_height, leaf_index, tree_balanced, tree_depth
+    message_digest, sk_seed, pk_seed, leaf_height, leaf_index, tree_shape, tree_depth
   )
   if isinstance(sig, Err):
     return sig # practically impossible
@@ -1238,7 +1240,7 @@ def fxmss_sign(
     sibling_index = (leaf_index >> level) ^ 1
     sibling_height = leaf_height + level
     sig += fxmss_node(
-      sk_seed, sibling_index, sibling_height, pk_seed, tree_balanced, tree_depth
+      sk_seed, sibling_index, sibling_height, pk_seed, tree_shape, tree_depth
     )
 
   return sig
@@ -1636,8 +1638,7 @@ def shrincs_keygen(
   if tree_shape != FXMSS_SHAPE_UNBALANCED and tree_shape != FXMSS_SHAPE_BALANCED:
     return Err(InvalidFxmssStructure())
 
-  tree_balanced = tree_shape == FXMSS_SHAPE_BALANCED
-  if tree_balanced and tree_depth > BXMSS_MAX_DEPTH:
+  if tree_shape == FXMSS_SHAPE_BALANCED and tree_depth > BXMSS_MAX_DEPTH:
     return Err(InvalidFxmssStructure())
 
   sk_seed = seed[0:16]
@@ -1645,7 +1646,7 @@ def shrincs_keygen(
   pk_seed = seed[32:48]
 
   sl_root = xmss_node(sk_seed, 0, SPHX_XMSS_HEIGHT, pk_seed, SPHX_LAYER_COUNT - 1, 0)
-  sf_root = fxmss_node(sk_seed, 0, FXMSS_HEIGHT, pk_seed, tree_balanced, tree_depth)
+  sf_root = fxmss_node(sk_seed, 0, FXMSS_HEIGHT, pk_seed, tree_shape, tree_depth)
 
   shrincs_seckey = sk_seed + sk_prf + pk_seed + sl_root + sf_structure + sf_root
   shrincs_pubkey = pk_seed + sl_root + sf_root
@@ -1766,8 +1767,7 @@ def shrincs_sign(
   if tree_shape != FXMSS_SHAPE_UNBALANCED and tree_shape != FXMSS_SHAPE_BALANCED:
     return Err(InvalidFxmssStructure())
 
-  tree_balanced = tree_shape == FXMSS_SHAPE_BALANCED
-  if tree_balanced and tree_depth > BXMSS_MAX_DEPTH:
+  if tree_shape == FXMSS_SHAPE_BALANCED and tree_depth > BXMSS_MAX_DEPTH:
     return Err(InvalidFxmssStructure())
 
   leaf_position = shrincs_sf_leaf_select(sf_structure, state_ctr)
@@ -1791,7 +1791,7 @@ def shrincs_sign(
     R, pk_seed, sf_root, leaf_height, leaf_index, bound_message
   )
   fxmss_signature = fxmss_sign(
-    message_digest, sk_seed, leaf_index, leaf_height, pk_seed, tree_balanced, tree_depth
+    message_digest, sk_seed, leaf_index, leaf_height, pk_seed, tree_shape, tree_depth
   )
   if isinstance(fxmss_signature, Err):
     return fxmss_signature # practically impossible
