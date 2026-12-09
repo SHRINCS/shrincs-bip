@@ -196,7 +196,7 @@ class StatefulSigningTest(unittest.TestCase):
           self.assertEqual(len(sig), SHRINCS_SL_SIGNATURE_SIZE)
           self.assertTrue(shrincs_verify(MESSAGE, sig, b"", pk))
 
-  # WOTS+C grinding may use any viable counter, not just the lowest one.
+  # The verifier accepts any constant-sum counter. Signers must still use the lowest one.
   def test_alternative_grinding_counter_gives_valid_stateful_signature(self):
     keypair = shrincs_keygen(SEED1, bytes([FXMSS_SHAPE_UNBALANCED, 3]))
     assert not isinstance(keypair, Err), keypair
