@@ -830,7 +830,7 @@ Field widths are drawn proportional to their byte sizes, with byte offsets along
 
 ### Hash and Pseudorandom Functions
 
-SHRINCS builds all of these functions from SHA256 as the base hash function, which we invoke as the primitive function `sha256(x)`, returning a 32-byte array.
+SHRINCS builds all of these functions from SHA256[^sha256] as the base hash function, which we invoke as the primitive function `sha256(x)`, returning a 32-byte array.
 Outputs are often truncated, which we denote using Pythonic list-slicing notation: `sha256(x)[:16]`.
 
 <!-- DOC START sha256 -->
@@ -842,8 +842,7 @@ The `sha256` hash function.
   - a 32-byte hash.
 
 ```py
-def sha256(message: Bytes[:2**61 - 1]) -> Bytes[32]:
-  return hashlib.sha256(bytes(message)).digest()
+def sha256(message: Bytes[:2**61 - 1]) -> Bytes[32]
 ```
 <!-- DOC END sha256 -->
 
@@ -3272,6 +3271,7 @@ This document and the SHRINCS reference code are licensed under either the CC0-1
 ## Footnotes
 
 [^slhdsa]: https://nvlpubs.nist.gov/nistpubs/FIPS/NIST.FIPS.205.pdf
+[^sha256]: https://nvlpubs.nist.gov/nistpubs/FIPS/NIST.FIPS.180-4.pdf
 [^hbsb]: The underlying construction is sketched in the appendix of "Hash-based Signature Schemes for Bitcoin", https://eprint.iacr.org/2025/2203.
 [^adrs]: The 22-byte `ADRS` format aligns with the ADRS<sup>c</sup> format in SLH-DSA and FIPS-205[^slhdsa] for SHA2 parameter sets.
 [^xmss]: https://www.rfc-editor.org/rfc/rfc8391.html
