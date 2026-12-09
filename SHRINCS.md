@@ -3212,7 +3212,8 @@ def shrincs_verify(
 
     return root == sf_root
 
-  # Negative indicator, not a valid SHRINCS signature.
+  # An indicator above FXMSS_HEIGHT, not a valid SHRINCS signature.
+  # No byte is one while FXMSS_HEIGHT is 255.
   else:
     return False
 ```
