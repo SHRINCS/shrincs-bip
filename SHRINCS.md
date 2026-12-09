@@ -2192,6 +2192,8 @@ Eventually, after `depth + 1` signatures, the UXMSS stateful path will be exhaus
 
 For most use cases, unless compute power is very limited, we recommend setting `depth = FXMSS_HEIGHT` for UXMSS (the maximum), as even a WOTS+C leaf at maximum depth will still produce a shorter signature than the stateless path.
 FXMSS depth cannot exceed `FXMSS_HEIGHT = 255` because the FXMSS node height number is encoded into the signature and `ADRS` as a single byte.
+The `depth` of a UXMSS tree must not be zero.
+
 
 ##### `FXMSS_SHAPE_BALANCED`
 
@@ -2219,6 +2221,7 @@ Furthermore, each step doubles the number of leaf nodes, and so doubles the sign
 
 Signer implementations may specify any depth up to `BXMSS_MAX_DEPTH`.
 Typical depths range from `depth = 8` (256 signatures, matching the budget of UXMSS) to `depth = 20` (about 1 million signatures).
+The `depth` of a BXMSS tree must not be zero.
 
 
 ##### Custom Shapes
@@ -2943,6 +2946,8 @@ def shrincs_keygen(
 ) -> Result[tuple[Bytes[82], Bytes[48]], InvalidFxmssStructure]:
   tree_shape, tree_depth = sf_structure
   if tree_shape != FXMSS_SHAPE_UNBALANCED and tree_shape != FXMSS_SHAPE_BALANCED:
+    return Err(InvalidFxmssStructure())
+  if tree_depth == 0:
     return Err(InvalidFxmssStructure())
 
   if tree_shape == FXMSS_SHAPE_BALANCED and tree_depth > BXMSS_MAX_DEPTH:
