@@ -1219,7 +1219,7 @@ The following two sections describe a pair of related one-time signature schemes
 - WOTS-TW is used for the stateless signing path.
 
 Both WOTS-TW and WOTS+C are variants of the original _Winternitz one-time signature scheme_ (WOTS),[^merkle] but each has a distinct performance profile and features.
-WOTS-TW is standardized in SLH-DSA[^slhdsa] and so we use it to preserve compatibility.
+WOTS-TW is standardized in SLH-DSA[^slhdsa], which calls it WOTS+, and so we use it to preserve compatibility.
 WOTS+C produces shorter signatures with faster and constant-work verification, but is not compatible with SLH-DSA and so we only use it on the stateful path where compatibility is not a concern.
 WOTS+C can also technically fail when signing, a rare edge case which parameters must be carefully engineered to avoid.
 See [On Signing Fallibility](#on-signing-fallibility).
