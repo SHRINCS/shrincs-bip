@@ -2855,6 +2855,11 @@ This encoding is chosen such that slicing off the last 18 bytes (`sf_structure +
 
 <img src="./img/shrincs-keys.svg" alt="SHRINCS key structure">
 
+The secret key contains copies of `sl_root` and `sf_root`, which `shrincs_sign` and `shrincs_pubkey_from_seckey` use without recomputing them.
+A secret key used for signing MUST equal the output of `shrincs_keygen` for the seed `sk_seed + sk_prf + pk_seed` and the `sf_structure` it contains.
+Implementations MUST ensure that a secret key is not modified, accidentally or maliciously, between key-generation and signing.
+In particular, an implementation that imports a secret key MUST check that it equals the output of `shrincs_keygen` for that seed and `sf_structure`.
+
 #### Contexts
 
 The high-level `shrincs_sign` and `shrincs_verify` functions accept a context parameter `ctx`, which restricts signature validity to within a specific use-case, protocol, or other such zone of specificity.
