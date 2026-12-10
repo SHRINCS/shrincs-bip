@@ -486,7 +486,7 @@ They are inert in the implementation, and the sizes they state are requirements 
   For signatures, the indicator byte tells the reader which.
 - `Optional[T]` is either a value of type `T` or `None`.
 - `Result[T, E]` is either a bare value of type `T` or `Err(error)` with an error of type `E`.
-  The errors `InvalidFxmssStructure` and `WotsCGrindExhausted` carry no fields.
+  The errors `ContextTooLong`, `InvalidFxmssStructure` and `WotsCGrindExhausted` carry no fields.
 - `bool` is true or false.
 
 These sizes are normative.
@@ -3042,7 +3042,8 @@ Verifiers must use `shrincs_verify` with the same `ctx`.
 
 - Inputs:
   - `message`: a message of at most `2**61 - 384` bytes.
-  - `ctx`: a context of at most 255 bytes.
+  - `ctx`: a candidate context. Any length over 255 bytes is not a valid context, and returns
+    `Err(ContextTooLong())`.
   - `shrincs_seckey`: an 82-byte SHRINCS secret key.
   - `state_ctr`: a 64-bit unsigned integer, the number of stateful signatures the keypair has
     previously issued, or `None` to sign statelessly.
@@ -3051,7 +3052,7 @@ Verifiers must use `shrincs_verify` with the same `ctx`.
 - Output:
   - a `SHRINCS_SL_SIGNATURE_SIZE`-byte stateless signature, or a stateful signature of at least
     `SHRINCS_SF_SIGNATURE_SIZE_MIN` bytes and at most `SHRINCS_SF_SIGNATURE_SIZE_MAX` bytes,
-    or `Err(InvalidFxmssStructure())` or `Err(WotsCGrindExhausted())`.
+    or `Err(ContextTooLong())` or `Err(InvalidFxmssStructure())` or `Err(WotsCGrindExhausted())`.
 
 This function is used only by the signer.
 
@@ -3072,15 +3073,18 @@ This function is used only by the signer.
 ```py
 def shrincs_sign(
     message: Bytes[:2**61 - 384],
-    ctx: Bytes[:255],
+    ctx: bytes,
     shrincs_seckey: Bytes[82],
     state_ctr: Optional[UInt64],
     opt_rand: Optional[Bytes[16]],
 ) -> Result[
     Union[Bytes[SHRINCS_SL_SIGNATURE_SIZE],
           Bytes[SHRINCS_SF_SIGNATURE_SIZE_MIN:SHRINCS_SF_SIGNATURE_SIZE_MAX]],
-    Union[InvalidFxmssStructure, WotsCGrindExhausted],
+    Union[ContextTooLong, InvalidFxmssStructure, WotsCGrindExhausted],
 ]:
+  if len(ctx) > 255:
+    return Err(ContextTooLong())
+
   sk_seed      = shrincs_seckey[0:16]
   sk_prf       = shrincs_seckey[16:32]
   pk_seed      = shrincs_seckey[32:48]
@@ -3155,8 +3159,10 @@ in memory-constrained environments.
     `SHRINCS_SL_SIGNATURE_SIZE` bytes. Stateful signature lengths range from
     `SHRINCS_SF_SIGNATURE_SIZE_MIN` to `SHRINCS_SF_SIGNATURE_SIZE_MAX`, and the indicator byte
     determines the exact accepted length. Every other length is rejected.
-  - `ctx`: a context of at most 255 bytes.
-  - `shrincs_pubkey`: a 48-byte SHRINCS public key.
+  - `ctx`: a candidate context. Any length over 255 bytes is not a valid context, and is
+    rejected.
+  - `shrincs_pubkey`: a candidate SHRINCS public key. Any length other than 48 bytes is not a
+    valid public key, and is rejected.
 - Output:
   - a boolean indicating if the signature is valid.
 
@@ -3164,8 +3170,11 @@ This function is used only by the verifier.
 
 ```py
 def shrincs_verify(
-    message: Bytes[:2**61 - 384], signature: bytes, ctx: Bytes[:255], shrincs_pubkey: Bytes[48]
+    message: Bytes[:2**61 - 384], signature: bytes, ctx: bytes, shrincs_pubkey: bytes
 ) -> bool:
+  if len(ctx) > 255:
+    return False
+
   if len(shrincs_pubkey) != 48:
     return False
 
@@ -3218,7 +3227,8 @@ def shrincs_verify(
 
     return root == sf_root
 
-  # Negative indicator, not a valid SHRINCS signature.
+  # An indicator above FXMSS_HEIGHT, not a valid SHRINCS signature.
+  # Unreachable when FXMSS_HEIGHT == 255, but kept for consistency.
   else:
     return False
 ```
@@ -3227,6 +3237,7 @@ def shrincs_verify(
 
 ## On Signing Fallibility
 
+`shrincs_sign` returns `Err(ContextTooLong())` if `ctx` is longer than 255 bytes, as SLH-DSA signing returns an error for such a context.
 `shrincs_sign` returns `Err(InvalidFxmssStructure())` if the secret key encodes an unknown FXMSS shape or a balanced depth above `BXMSS_MAX_DEPTH`.
 With a supported structure, the stateful signer can return `Err(WotsCGrindExhausted())` when `wots_c_grind_to_constant_sum` exhausts its attempts.
 This failure propagates through `wots_c_sign` and `fxmss_sign` to `shrincs_sign`.
