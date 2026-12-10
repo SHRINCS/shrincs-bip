@@ -3326,11 +3326,6 @@ Comprehensive test vectors covering every algorithm are still TODO; they are req
 > See [On Managing State](#on-managing-state) for the rules a real implementation must enforce.
 
 
-## Optimized Implementation
-
-A fully optimized implementation of SHRINCS is still TODO.
-
-
 ## Acknowledgements
 
 We would like to thank:
