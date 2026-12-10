@@ -6,7 +6,8 @@ from unittest.mock import patch
 
 from impl import meta
 from impl.shrincs import (
-  Err, FXMSS_HEIGHT, FXMSS_SHAPE_BALANCED, FXMSS_SHAPE_UNBALANCED, Result,
+  BXMSS_MAX_DEPTH, Err, FXMSS_HEIGHT, FXMSS_SHAPE_BALANCED, FXMSS_SHAPE_UNBALANCED,
+  InvalidFxmssStructure, Result,
   SHRINCS_SL_SIGNATURE_SIZE, WotsCGrindExhausted, shrincs_keygen,
   shrincs_pubkey_from_seckey, shrincs_sign, shrincs_sf_leaf_select, shrincs_verify,
   wots_c_grind_to_constant_sum, wots_c_map_digest,
@@ -37,6 +38,16 @@ SEED2 = bytes.fromhex(
   "c917bbaee87a36ccaa4ca1e096050b92"
 )
 
+# Tree structures beyond the shapes and the depth limits
+# supported by the reference signer code.
+REFUSED_STRUCTURES = [
+  bytes([shape, 3]) for shape in range(2, 256)
+] + [
+  bytes([FXMSS_SHAPE_BALANCED, BXMSS_MAX_DEPTH + 1]),
+  bytes([FXMSS_SHAPE_UNBALANCED, 0]),
+  bytes([FXMSS_SHAPE_BALANCED, 0]),
+]
+
 def flip_bit(data: bytes, index: int) -> bytes:
   """
   Return a copy of `data` with the bit at index `index` flipped, counting bits
@@ -54,19 +65,23 @@ def stateful_signature_size(sf_structure: bytes, state_ctr: int) -> int:
   return meta.STATEFUL.signature_size(leaf_depth)
 
 
+def with_structure(seckey: bytes, sf_structure: bytes) -> bytes:
+  """
+  Return a copy of `seckey` with its embedded FXMSS tree structure replaced.
+  """
+  return seckey[:64] + sf_structure + seckey[66:]
+
+
 class KeygenTest(unittest.TestCase):
-  # Include depth 0 (no stateful signatures) and depth 1, where UXMSS and
-  # BXMSS shapes produce the same leaf positions, but must still yield different keys
-  # thanks to domain separation.
+  # Depth 1, where UXMSS and BXMSS shapes produce the same leaf positions, but
+  # must still yield different keys thanks to domain separation.
   def test_distinct_structures_give_distinct_keys(self):
     structures = (
-      bytes([FXMSS_SHAPE_UNBALANCED, 0]),
       bytes([FXMSS_SHAPE_UNBALANCED, 1]),
       bytes([FXMSS_SHAPE_UNBALANCED, 2]),
       bytes([FXMSS_SHAPE_UNBALANCED, 3]),
       bytes([FXMSS_SHAPE_UNBALANCED, 16]),
       bytes([FXMSS_SHAPE_UNBALANCED, 255]),
-      bytes([FXMSS_SHAPE_BALANCED, 0]),
       bytes([FXMSS_SHAPE_BALANCED, 1]),
       bytes([FXMSS_SHAPE_BALANCED, 2]),
       bytes([FXMSS_SHAPE_BALANCED, 3]),
@@ -106,6 +121,15 @@ class KeygenTest(unittest.TestCase):
     self.assertEqual(len(sk), 82)
     self.assertEqual(len(pk), 48)
     self.assertEqual(shrincs_pubkey_from_seckey(sk), pk)
+
+  # Key generation rejects unsupported structures.
+  def test_keygen_refuses_unsupported_structure(self):
+    for structure in REFUSED_STRUCTURES:
+      with self.subTest(sf_structure=structure.hex()):
+        self.assertEqual(
+          shrincs_keygen(SEED1, structure),
+          Err(InvalidFxmssStructure()),
+        )
 
 
 class ExclusiveOwnershipTest(unittest.TestCase):
@@ -196,7 +220,7 @@ class StatefulSigningTest(unittest.TestCase):
           self.assertEqual(len(sig), SHRINCS_SL_SIGNATURE_SIZE)
           self.assertTrue(shrincs_verify(MESSAGE, sig, b"", pk))
 
-  # WOTS+C grinding may use any viable counter, not just the lowest one.
+  # The verifier accepts any constant-sum counter. Signers must still use the lowest one.
   def test_alternative_grinding_counter_gives_valid_stateful_signature(self):
     keypair = shrincs_keygen(SEED1, bytes([FXMSS_SHAPE_UNBALANCED, 3]))
     assert not isinstance(keypair, Err), keypair
@@ -240,6 +264,19 @@ class StatefulSigningTest(unittest.TestCase):
         self.assertEqual(len(sig), stateful_signature_size(sf_structure, state_ctr))
         self.assertTrue(shrincs_verify(MESSAGE, sig, b"", pk))
 
+  # Reference signer must refuse unrecognized shapes and invalid depth bytes.
+  def test_stateful_signing_refuses_unsupported_structure(self):
+    keypair = shrincs_keygen(SEED1, bytes([FXMSS_SHAPE_UNBALANCED, 3]))
+    assert not isinstance(keypair, Err), keypair
+    sk, _ = keypair
+
+    for structure in REFUSED_STRUCTURES:
+      with self.subTest(sf_structure=structure.hex()):
+        self.assertEqual(
+          shrincs_sign(MESSAGE, b"", with_structure(sk, structure), 0, None),
+          Err(InvalidFxmssStructure()),
+        )
+
 
 class StatelessSigningTest(unittest.TestCase):
   def test_stateless_signature_basic(self):
@@ -280,16 +317,18 @@ class StatelessSigningTest(unittest.TestCase):
     assert not isinstance(sig_b, Err), sig_b
     self.assertEqual(sig_a, sig_b)
 
-  # A depth-zero tree has no usable leaf, even for state_ctr = 0.
-  def test_depth_zero_key_signs_only_statelessly(self):
-    keypair = shrincs_keygen(SEED1, bytes([FXMSS_SHAPE_BALANCED, 0]))
+  # Unsupported structures are refused even when signing statelessly.
+  def test_stateless_signing_refuses_unsupported_structure(self):
+    keypair = shrincs_keygen(SEED1, bytes([FXMSS_SHAPE_UNBALANCED, 3]))
     assert not isinstance(keypair, Err), keypair
-    sk, pk = keypair
+    sk, _ = keypair
 
-    sig = shrincs_sign(MESSAGE, b"", sk, 0, None)
-    assert not isinstance(sig, Err), sig
-    self.assertEqual(len(sig), SHRINCS_SL_SIGNATURE_SIZE)
-    self.assertTrue(shrincs_verify(MESSAGE, sig, b"", pk))
+    for structure in REFUSED_STRUCTURES:
+      with self.subTest(sf_structure=structure.hex()):
+        self.assertEqual(
+          shrincs_sign(MESSAGE, b"", with_structure(sk, structure), None, None),
+          Err(InvalidFxmssStructure()),
+        )
 
 
 class LongMessageTest(unittest.TestCase):

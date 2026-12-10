@@ -7,6 +7,7 @@ from impl.shrincs import (
   WotsTwHash, WotsTwPrf, WotsTwPk, XmssTree,
   ForsTree, ForsRoots, ForsPrf,
   WotsCHash, WotsCPrf, WotsCPk, WotsCGrind, FxmssTree,
+  FXMSS_SHAPE_UNBALANCED, FXMSS_SHAPE_BALANCED,
   SL_WOTS_TW_HASH, SL_WOTS_TW_PRF, SL_WOTS_TW_PK, SL_XMSS_TREE,
   SL_FORS_TREE, SL_FORS_ROOTS, SL_FORS_PRF,
   SF_WOTS_C_HASH, SF_WOTS_C_PRF, SF_WOTS_C_PK,
@@ -14,7 +15,7 @@ from impl.shrincs import (
 )
 
 
-# The base `Address` declares no `to_bytes`, so the serializing subclasses are
+# The base `Address` declares no `serialize`, so the serializing subclasses are
 # named here for the type checker.
 ConcreteAddress = Union[
   WotsTwHash, WotsTwPrf, WotsTwPk, XmssTree,
@@ -32,8 +33,8 @@ class AddressSerializationTest(unittest.TestCase):
       + address_type.to_bytes(1)
       + payload
     )
-    self.assertEqual(address.to_bytes(), expected)
-    self.assertEqual(len(address.to_bytes()), 22)
+    self.assertEqual(address.serialize(), expected)
+    self.assertEqual(len(address.serialize()), 22)
 
   # Every one of the twelve `Address` subclasses must serialize
   # to exactly 22 bytes: the 9-byte common prefix (`height`, `index`), a
@@ -119,24 +120,36 @@ class AddressSerializationTest(unittest.TestCase):
         WotsCPrf(
           height=height,
           index=index,
-          tree_balanced=True,
+          tree_shape=FXMSS_SHAPE_BALANCED,
           tree_depth=0x92,
           chain_index=chain_index,
         ),
         SF_WOTS_C_PRF,
-        bytes([True, 0x92]) + bytes(2) + chain_index.to_bytes(4) + zero_word,
+        bytes([FXMSS_SHAPE_BALANCED, 0x92]) + bytes(2) + chain_index.to_bytes(4) + zero_word,
       ),
       (
         "WotsCPrf (unbalanced)",
         WotsCPrf(
           height=height,
           index=index,
-          tree_balanced=False,
+          tree_shape=FXMSS_SHAPE_UNBALANCED,
           tree_depth=0x93,
           chain_index=chain_index,
         ),
         SF_WOTS_C_PRF,
-        bytes([False, 0x93]) + bytes(2) + chain_index.to_bytes(4) + zero_word,
+        bytes([FXMSS_SHAPE_UNBALANCED, 0x93]) + bytes(2) + chain_index.to_bytes(4) + zero_word,
+      ),
+      (
+        "WotsCPrf (custom shape)",
+        WotsCPrf(
+          height=height,
+          index=index,
+          tree_shape=0xC2,
+          tree_depth=0x94,
+          chain_index=chain_index,
+        ),
+        SF_WOTS_C_PRF,
+        bytes([0xC2, 0x94]) + bytes(2) + chain_index.to_bytes(4) + zero_word,
       ),
       (
         "WotsCPk",
@@ -166,9 +179,18 @@ class AddressSerializationTest(unittest.TestCase):
   # collide, i.e. the type flag is part of the serialization.
   def test_address_types_are_distinguished(self):
     common = dict(height=0, index=0)
-    self.assertNotEqual(WotsCPk(**common).to_bytes(), WotsCGrind(**common).to_bytes())
-    self.assertNotEqual(WotsCGrind(**common).to_bytes(), FxmssTree(**common).to_bytes())
-    self.assertNotEqual(WotsCPk(**common).to_bytes(), FxmssTree(**common).to_bytes())
+    self.assertNotEqual(WotsCPk(**common).serialize(), WotsCGrind(**common).serialize())
+    self.assertNotEqual(WotsCGrind(**common).serialize(), FxmssTree(**common).serialize())
+    self.assertNotEqual(WotsCPk(**common).serialize(), FxmssTree(**common).serialize())
+
+  # Every distinct FXMSS tree structure must yield a distinct WOTS+C PRF address.
+  def test_wots_c_prf_distinguishes_every_tree_structure(self):
+    addresses = {
+      WotsCPrf(height=7, index=1, tree_shape=shape, tree_depth=depth, chain_index=3).serialize()
+      for shape in range(256)
+      for depth in range(256)
+    }
+    self.assertEqual(len(addresses), 256 * 256)
 
 
 if __name__ == "__main__":

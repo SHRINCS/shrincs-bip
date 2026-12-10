@@ -1,5 +1,5 @@
 __pycache__
 .mypy_cache
 SHRINCS.new.md
-test_vectors/*.csv
+vectors/*.csv
 /bips
