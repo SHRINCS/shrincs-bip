@@ -1646,7 +1646,8 @@ def shrincs_keygen(
     - a pair consisting of an 82-byte SHRINCS secret key and a 48-byte SHRINCS public key,
       or `Err(InvalidFxmssStructure())`.
 
-  This function returns `Err(InvalidFxmssStructure())` for an unknown shape or a balanced depth above `BXMSS_MAX_DEPTH`.
+  This function returns `Err(InvalidFxmssStructure())` for an unknown FXMSS shape, a balanced
+  FXMSS tree depth above `BXMSS_MAX_DEPTH`, or a depth of zero (balanced or unbalanced).
 
   > [!WARNING]
   > The `sf_structure` argument, consisting of a shape byte followed by a depth byte `d`, must come
