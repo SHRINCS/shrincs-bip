@@ -11,6 +11,8 @@
   Type: Specification
   Assigned: ?
   License: CC0-1.0 OR MIT
+  Discussion: 2026-08-26: https://groups.google.com/g/bitcoindev/c/HbVboXIFiG8
+  Version: 0.2.0
 ```
 
 ## Abstract
@@ -3385,9 +3387,23 @@ We would like to thank:
 - Boris Nagaev, for his input on the SHRINCS specification and for his work exploring higher-level SHRINCS constructions.
 
 
+## Changelog
+
+To help the reader understand updates to this document, we attach a version number that resembles "semantic versioning" (`MAJOR.MINOR.PATCH`).
+The `MAJOR` version is incremented if changes to this document are introduced that are incompatible with prior versions.
+An exception to this rule is `MAJOR` version zero (0.y.z), which is for development and does not need to be incremented if backward-incompatible changes are introduced.
+The `MINOR` version is incremented whenever the inputs or the output of an algorithm changes in a backward-compatible way or new backward-compatible functionality is added.
+The `PATCH` version is incremented for other noteworthy changes (bug fixes, test vectors, important clarifications, etc.).
+
+- **0.2.0** (2026-12-10):
+  - Initial submission to the BIPs repository.
+- **0.1.0** (2026-08-26):
+  - Publication of the draft on the Bitcoin Development Mailing List.
+
+
 ## Copyright
 
-This document and the SHRINCS reference code are licensed under either the CC0-1.0 or MIT license, at your option.
+This document is licensed under either the CC0-1.0 or MIT license, at your option.
 
 
 ## Footnotes
