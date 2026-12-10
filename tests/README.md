@@ -6,8 +6,9 @@ organized by category:
 - [`unit/`](./unit): individual pieces of the implementation (address serialization, type annotations, low-level primitives).
 - [`integration/`](./integration): the highest-level API (`shrincs_keygen`, `shrincs_sign`, `shrincs_verify`) end to end.
 - [`fuzz/`](./fuzz): generated data thrown at `shrincs_keygen`, `shrincs_sign`, `shrincs_verify`, and `base_2b` to see if and how they break. Each test is a `@fuzz(cases=N)` method whose body contains only input generation and assertions; the decorator, in [`fuzz/fuzz_case.py`](./fuzz/fuzz_case.py), provides a seeded RNG per case and labels every failure with its index and seed, so any break found is reproducible.
+- [`compat/`](./compat): the stateless path checked against SLH-DSA as specified elsewhere. One test compares against the official NIST ACVP test vectors for SLH-DSA-SHA2-128s and SLH-DSA-SHA2-128f, the other against the [SPHINCS+ reference implementation](https://github.com/sphincs/sphincsplus) built as a static library and called through `ctypes`.
 
-The test suite depends only on the Python standard library.
+Apart from [`compat/`](./compat), the test suite depends only on the Python standard library.
 
 ## Running
 
@@ -15,7 +16,7 @@ From the repository root:
 
 ```sh
 ./run_tests.sh            # all tests
-./run_tests.sh fuzz       # one category (unit | integration | fuzz)
+./run_tests.sh fuzz       # one category (unit | integration | fuzz | compat)
 ./run_tests.sh -k keygen  # tests whose id matches a pattern
 ./run_tests.sh -v         # verbose
 ```
@@ -49,4 +50,25 @@ The fuzz tests are deterministic unless configured otherwise:
 
 ```sh
 SHRINCS_FUZZ_SEED=1234 SHRINCS_FUZZ_ITERS=5 ./run_tests.sh fuzz
+```
+
+## Compatibility tests
+
+The [`compat/`](./compat) category compares the stateless path against SLH-DSA implementations
+that share no code with this repository. It needs network access the first time it runs, and a
+C compiler thereafter. Everything it fetches or builds is cached in `third_party`, which is
+gitignored and removed by `make clean`:
+
+- `third_party/cache/acvp`: the NIST ACVP JSON vectors, downloaded from the
+  [ACVP-Server repository](https://github.com/usnistgov/ACVP-Server) at a pinned revision.
+- `third_party/sphincsplus`: a shallow clone of the SPHINCS+ repository at a pinned revision.
+- `third_party/build`: one static library and shared object per SPHINCS+ parameter set, keyed on a
+  fingerprint of the compiler, the revision, and the sources.
+
+If any of that is unavailable, the corresponding test skips itself with the reason. Set `CC` to
+select a compiler.
+
+```sh
+make compat
+CC=clang ./run_tests.sh compat
 ```
