@@ -2890,7 +2890,8 @@ Implementors must take care to avoid many dangerous state management practices w
 - If the next counter is within the signer's supported counter range, signers must increment the state counter in persistent storage _before_ returning an FXMSS signature to the caller.
 - If incrementing the last usable counter would exceed that range, signers must record exhaustion in persistent storage _before_ signing with that counter. Subsequent calls must pass `None` to use the stateless path.
 
-Signers are highly encouraged to store state counters only in durable, persistent, rollback-resistant storage which is protected against unauthorized modification.
+Implementations MUST ensure that a state counter is not modified, accidentally or maliciously, other than by the updates specified in this section.
+Signers are highly encouraged to store state counters only in durable, persistent, rollback-resistant storage.
 
 If correct state is not available for any reason, such as when restoring from a static backup, then a SHRINCS implementation MUST refuse to sign with the stateful path, and utilize only the stateless signing path.
 
