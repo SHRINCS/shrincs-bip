@@ -186,7 +186,7 @@ class AddressSerializationTest(unittest.TestCase):
   # Every distinct FXMSS tree structure must yield a distinct WOTS+C PRF address.
   def test_wots_c_prf_distinguishes_every_tree_structure(self):
     addresses = {
-      WotsCPrf(height=7, index=1, tree_shape=shape, tree_depth=depth, chain_index=3).to_bytes()
+      WotsCPrf(height=7, index=1, tree_shape=shape, tree_depth=depth, chain_index=3).serialize()
       for shape in range(256)
       for depth in range(256)
     }
