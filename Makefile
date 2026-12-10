@@ -1,21 +1,23 @@
 PYTHON       ?= python3
 MYPY         ?= mypy
 MYPY_TARGETS ?= impl tests
+ARGS         ?=
 
 .PHONY: all test unit integration fuzz lint template vectors clean bip-shrincs
 
 all: test lint template vectors
 
-test: unit integration fuzz
+test:
+	$(PYTHON) -m unittest discover -s tests -t . $(ARGS)
 
 unit:
-	PYTHON=$(PYTHON) ./tools/run_tests.sh unit
+	$(PYTHON) -m unittest discover -s tests/unit -t . $(ARGS)
 
 integration:
-	PYTHON=$(PYTHON) ./tools/run_tests.sh integration
+	$(PYTHON) -m unittest discover -s tests/integration -t . $(ARGS)
 
 fuzz:
-	PYTHON=$(PYTHON) ./tools/run_tests.sh fuzz
+	$(PYTHON) -m unittest discover -s tests/fuzz -t . $(ARGS)
 
 lint:
 	$(MYPY) $(MYPY_TARGETS) --check-untyped-defs
