@@ -3035,8 +3035,8 @@ Verifiers must use `shrincs_verify` with the same `ctx`.
 
 - Inputs:
   - `message`: a message of at most `2**61 - 384` bytes.
-  - `ctx`: a candidate context, of any length. Any length over 255 bytes is not a context, and
-    returns `Err(ContextTooLong())`.
+  - `ctx`: a candidate context. Any length over 255 bytes is not a valid context, and returns
+    `Err(ContextTooLong())`.
   - `shrincs_seckey`: an 82-byte SHRINCS secret key.
   - `state_ctr`: a 64-bit unsigned integer, the number of stateful signatures the keypair has
     previously issued, or `None` to sign statelessly.
@@ -3153,10 +3153,10 @@ in memory-constrained environments.
     `SHRINCS_SL_SIGNATURE_SIZE` bytes. Stateful signature lengths range from
     `SHRINCS_SF_SIGNATURE_SIZE_MIN` to `SHRINCS_SF_SIGNATURE_SIZE_MAX`, and the indicator byte
     determines the exact accepted length. Every other length is rejected.
-  - `ctx`: a candidate context, of any length. Any length over 255 bytes is not a context, and
-    is rejected.
-  - `shrincs_pubkey`: a candidate SHRINCS public key, of any length. Any length other than 48
-    bytes is not a public key, and is rejected.
+  - `ctx`: a candidate context. Any length over 255 bytes is not a valid context, and is
+    rejected.
+  - `shrincs_pubkey`: a candidate SHRINCS public key. Any length other than 48 bytes is not a
+    valid public key, and is rejected.
 - Output:
   - a boolean indicating if the signature is valid.
 
@@ -3222,7 +3222,7 @@ def shrincs_verify(
     return root == sf_root
 
   # An indicator above FXMSS_HEIGHT, not a valid SHRINCS signature.
-  # No byte is one while FXMSS_HEIGHT is 255.
+  # Unreachable when FXMSS_HEIGHT == 255, but kept for consistency.
   else:
     return False
 ```
