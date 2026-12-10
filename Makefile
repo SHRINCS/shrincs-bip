@@ -9,22 +9,22 @@ all: test lint template vectors
 test: unit integration fuzz
 
 unit:
-	PYTHON=$(PYTHON) ./run_tests.sh unit
+	PYTHON=$(PYTHON) ./tools/run_tests.sh unit
 
 integration:
-	PYTHON=$(PYTHON) ./run_tests.sh integration
+	PYTHON=$(PYTHON) ./tools/run_tests.sh integration
 
 fuzz:
-	PYTHON=$(PYTHON) ./run_tests.sh fuzz
+	PYTHON=$(PYTHON) ./tools/run_tests.sh fuzz
 
 lint:
 	$(MYPY) $(MYPY_TARGETS) --check-untyped-defs
 
 template:
-	$(PYTHON) ./pydoc_insert.py
+	$(PYTHON) -m tools.pydoc_insert
 
 vectors:
-	$(PYTHON) ./gen_test_vectors.py
+	$(PYTHON) -m tools.gen_test_vectors
 
 clean:
 	find . -type d -name __pycache__ -prune -exec rm -rf {} +
@@ -38,4 +38,4 @@ bip-shrincs: template
 	rm -r bips/bip-XXXX/impl/meta
 	rm bips/bip-XXXX/impl/__init__.py
 	find bips/bip-XXXX -type d -name __pycache__ -prune -exec rm -rf {} +
-	$(PYTHON) rewrite_bip_links.py
+	$(PYTHON) -m tools.rewrite_bip_links

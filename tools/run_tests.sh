@@ -2,15 +2,15 @@
 #
 # Run the SHRINCS test suite.
 #
-#   ./run_tests.sh                 every test
-#   ./run_tests.sh fuzz            one category: unit, integration, fuzz
-#   ./run_tests.sh -k keygen       tests whose id matches a pattern
-#   ./run_tests.sh fuzz -v         that category, verbose
+#   ./tools/run_tests.sh                 every test
+#   ./tools/run_tests.sh fuzz            one category: unit, integration, fuzz
+#   ./tools/run_tests.sh -k keygen       tests whose id matches a pattern
+#   ./tools/run_tests.sh fuzz -v         that category, verbose
 #
 # Any other argument is handed to `python3 -m unittest discover`.
 
 set -e
-cd "$(dirname "$0")"
+cd "$(dirname "$0")/.."
 
 # A leading category name becomes the directory to start discovery in.
 start=tests

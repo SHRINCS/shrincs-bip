@@ -1,5 +1,3 @@
-#!/usr/bin/env python3
-
 from typing import Optional
 from impl import shrincs
 from binascii import hexlify, unhexlify

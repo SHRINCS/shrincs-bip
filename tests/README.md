@@ -14,10 +14,10 @@ The test suite depends only on the Python standard library.
 From the repository root:
 
 ```sh
-./run_tests.sh            # all tests
-./run_tests.sh fuzz       # one category (unit | integration | fuzz)
-./run_tests.sh -k keygen  # tests whose id matches a pattern
-./run_tests.sh -v         # verbose
+./tools/run_tests.sh            # all tests
+./tools/run_tests.sh fuzz       # one category (unit | integration | fuzz)
+./tools/run_tests.sh -k keygen  # tests whose id matches a pattern
+./tools/run_tests.sh -v         # verbose
 ```
 
 Or, equivalently, with plain `unittest` from the repository root:
@@ -32,7 +32,7 @@ A single module:
 python3 -m unittest tests.unit.test_addresses
 ```
 
-Type checking (uses the repository-root `mypy.ini` and its plugin):
+Type checking (uses the repository-root `.mypy.ini` and its plugin):
 
 ```sh
 mypy tests
@@ -48,5 +48,5 @@ The fuzz tests are deterministic unless configured otherwise:
 - `SHRINCS_FUZZ_ITERS`: multiplier for the number of generated cases in each `@fuzz(cases=N)` test (default `1`). Sweep tests set `cases` to the size of the set they enumerate, and each repeated pass re-randomizes the other inputs (the case index, not the random draw, selects the swept element).
 
 ```sh
-SHRINCS_FUZZ_SEED=1234 SHRINCS_FUZZ_ITERS=5 ./run_tests.sh fuzz
+SHRINCS_FUZZ_SEED=1234 SHRINCS_FUZZ_ITERS=5 ./tools/run_tests.sh fuzz
 ```
