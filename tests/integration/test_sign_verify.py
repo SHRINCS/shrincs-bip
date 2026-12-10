@@ -42,7 +42,11 @@ SEED2 = bytes.fromhex(
 # supported by the reference signer code.
 REFUSED_STRUCTURES = [
   bytes([shape, 3]) for shape in range(2, 256)
-] + [bytes([FXMSS_SHAPE_BALANCED, BXMSS_MAX_DEPTH + 1])]
+] + [
+  bytes([FXMSS_SHAPE_BALANCED, BXMSS_MAX_DEPTH + 1]),
+  bytes([FXMSS_SHAPE_UNBALANCED, 0]),
+  bytes([FXMSS_SHAPE_BALANCED, 0]),
+]
 
 def flip_bit(data: bytes, index: int) -> bytes:
   """
@@ -69,18 +73,15 @@ def with_structure(seckey: bytes, sf_structure: bytes) -> bytes:
 
 
 class KeygenTest(unittest.TestCase):
-  # Include depth 0 (no stateful signatures) and depth 1, where UXMSS and
-  # BXMSS shapes produce the same leaf positions, but must still yield different keys
-  # thanks to domain separation.
+  # Depth 1, where UXMSS and BXMSS shapes produce the same leaf positions, but
+  # must still yield different keys thanks to domain separation.
   def test_distinct_structures_give_distinct_keys(self):
     structures = (
-      bytes([FXMSS_SHAPE_UNBALANCED, 0]),
       bytes([FXMSS_SHAPE_UNBALANCED, 1]),
       bytes([FXMSS_SHAPE_UNBALANCED, 2]),
       bytes([FXMSS_SHAPE_UNBALANCED, 3]),
       bytes([FXMSS_SHAPE_UNBALANCED, 16]),
       bytes([FXMSS_SHAPE_UNBALANCED, 255]),
-      bytes([FXMSS_SHAPE_BALANCED, 0]),
       bytes([FXMSS_SHAPE_BALANCED, 1]),
       bytes([FXMSS_SHAPE_BALANCED, 2]),
       bytes([FXMSS_SHAPE_BALANCED, 3]),
@@ -316,18 +317,7 @@ class StatelessSigningTest(unittest.TestCase):
     assert not isinstance(sig_b, Err), sig_b
     self.assertEqual(sig_a, sig_b)
 
-  # A depth-zero tree has no usable leaf, even for state_ctr = 0.
-  def test_depth_zero_key_signs_only_statelessly(self):
-    keypair = shrincs_keygen(SEED1, bytes([FXMSS_SHAPE_BALANCED, 0]))
-    assert not isinstance(keypair, Err), keypair
-    sk, pk = keypair
-
-    sig = shrincs_sign(MESSAGE, b"", sk, 0, None)
-    assert not isinstance(sig, Err), sig
-    self.assertEqual(len(sig), SHRINCS_SL_SIGNATURE_SIZE)
-    self.assertTrue(shrincs_verify(MESSAGE, sig, b"", pk))
-
-  # Unknown FXMSS shapes are refused even when signing statelessly.
+  # Unsupported structures are refused even when signing statelessly.
   def test_stateless_signing_refuses_unsupported_structure(self):
     keypair = shrincs_keygen(SEED1, bytes([FXMSS_SHAPE_UNBALANCED, 3]))
     assert not isinstance(keypair, Err), keypair

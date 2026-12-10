@@ -16,6 +16,6 @@ class UxmssLeafSelectionTest(unittest.TestCase):
         self.assertEqual(len(set(leaves)), depth + 1)
         self.assertIsNone(shrincs_sf_leaf_select(structure, depth + 1))
 
-  def test_missing_counter_and_depth_zero_select_stateless_path(self):
+  # A missing counter selects no stateful leaf.
+  def test_missing_counter_selects_no_leaf(self):
     self.assertIsNone(shrincs_sf_leaf_select(bytes([FXMSS_SHAPE_UNBALANCED, 255]), None))
-    self.assertIsNone(shrincs_sf_leaf_select(bytes([FXMSS_SHAPE_UNBALANCED, 0]), 0))
