@@ -3387,7 +3387,7 @@ We would like to thank:
 
 ## Copyright
 
-This document and the SHRINCS reference code are licensed under either the CC0-1.0 or MIT license, at your option.
+This document is licensed under either the CC0-1.0 or MIT license, at your option.
 
 
 ## Footnotes
