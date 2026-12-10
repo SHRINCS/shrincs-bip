@@ -10,7 +10,7 @@ rm -rf impl/__pycache__ impl/meta/__pycache__ __pycache__
 
 trap 'rm -f SHRINCS.new.md' EXIT
 
-./pydoc_insert.py --dry-run || (
+python3 -m tools.pydoc_insert --dry-run || (
   echo "Template script failed!"
   exit 1
 )
@@ -18,7 +18,7 @@ trap 'rm -f SHRINCS.new.md' EXIT
 diff -q SHRINCS.md SHRINCS.new.md || (
   diff -C 5 SHRINCS.md SHRINCS.new.md || : # ignore exit code, just print the diff
   echo ""
-  echo "  SHRINCS.md needs templating update! Run ./pydoc_insert.py"
+  echo "  SHRINCS.md needs templating update! Run make template"
   echo ""
   exit 1
 )

@@ -1,30 +1,32 @@
 PYTHON       ?= python3
 MYPY         ?= mypy
 MYPY_TARGETS ?= impl tests
+ARGS         ?=
 
 .PHONY: all test unit integration fuzz lint template vectors clean bip-shrincs
 
-all: test lint template vectors
+all: test lint template vectors bip-shrincs
 
-test: unit integration fuzz
+test:
+	$(PYTHON) -m unittest discover -s tests -t . $(ARGS)
 
 unit:
-	PYTHON=$(PYTHON) ./run_tests.sh unit
+	$(PYTHON) -m unittest discover -s tests/unit -t . $(ARGS)
 
 integration:
-	PYTHON=$(PYTHON) ./run_tests.sh integration
+	$(PYTHON) -m unittest discover -s tests/integration -t . $(ARGS)
 
 fuzz:
-	PYTHON=$(PYTHON) ./run_tests.sh fuzz
+	$(PYTHON) -m unittest discover -s tests/fuzz -t . $(ARGS)
 
 lint:
 	$(MYPY) $(MYPY_TARGETS) --check-untyped-defs
 
 template:
-	$(PYTHON) ./pydoc_insert.py
+	$(PYTHON) -m tools.pydoc_insert
 
 vectors:
-	$(PYTHON) ./gen_test_vectors.py
+	$(PYTHON) -m tools.gen_test_vectors
 
 clean:
 	find . -type d -name __pycache__ -prune -exec rm -rf {} +
@@ -38,4 +40,4 @@ bip-shrincs: template
 	rm -r bips/bip-XXXX/impl/meta
 	rm bips/bip-XXXX/impl/__init__.py
 	find bips/bip-XXXX -type d -name __pycache__ -prune -exec rm -rf {} +
-	$(PYTHON) rewrite_bip_links.py
+	$(PYTHON) -m tools.rewrite_bip_links
