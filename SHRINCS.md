@@ -1102,7 +1102,9 @@ def PRF_msg_sf(
 The `sk_prf` is padded with `0xFF` up until it is 64 bytes long.
 This ensures domain separation between stateful and stateless paths.
 
-We remove the randomization input option for the stateful path compared to `PRF_msg_sl` as the same WOTS+C instance can sign a message only once, but in a misuse scenario where the same message is queried for a signature under the same state, producing exactly the same signature will not constitute a forgery, unless the secret key has been tampered with between signings.
+Unlike `PRF_msg_sl`, `PRF_msg_sf` takes no additional randomness, so stateful signing is deterministic.
+Repeating a stateful signing call with the same secret key, state counter, message, and context returns an identical signature.
+This holds only if the secret key, including its cached `sl_root` and `sf_root`, is unchanged between the calls and both computations are free of faults.
 
 The leaf position is encoded as one byte of height followed by eight bytes of index, matching the prefix of a [stateful address](#stateful-adrs-format).
 
@@ -3231,11 +3233,14 @@ Still, as this python code is the official specification of SHRINCS, we must acc
 Real-world implementations may treat `shrincs_sign`, `fxmss_sign`, `wots_c_sign`, and `wots_c_grind_to_constant_sum` as infallible functions, provided all input invariants are satisfied.
 
 
-## Stateless Faults
+## Computation Faults
 
-While signing with the stateless component of SHRINCS is theoretically safe, the internal the use of WOTS-TW between each layer of the hypertree means that small computation faults within a layer could cause OTS key reuse within the hypertree: An error in a WOTS chain or merkle node computation in an intermediate layer of the hypertree, for instance, may lead to an incorrect XMSS root hash which is then signed by the layer above. Such an event could constitute OTS key reuse.
+As in SLH-DSA, a computation fault during stateless signing can cause a WOTS-TW key in the hypertree to sign two different values, which can enable forgeries.[^grafting][^sphincs-faults]
+A signature produced under such a fault can still pass verification, so verifying a signature before releasing it does not detect the fault.
+Passing random `opt_rand` to `shrincs_sign` does not prevent this either.
+Implementations on hardware where faults are a concern MUST use fault countermeasures, such as computing intermediate XMSS roots twice and comparing the results, or comparing them against cached copies.
 
-Such faults are not reliably detectable, as the signer has no persistent record of the roots of intermediate XMSS trees. The correct and safe implementation of the stateless component, with no undefined or non-deterministic behavior, is therefore of the utmost importance.
+This property is unique to SLH-DSA and is not known to be applicable to FXMSS.
 
 
 ## Reference Implementation
@@ -3307,3 +3312,5 @@ This document and the SHRINCS reference code are licensed under either the CC0-1
 [^last_two_sigs]: The last two UXMSS leaves are both at equal depth, and so their signatures both have the same length.
 [^bip340_sha256_bench]: https://github.com/mjthatch/bip340-vs-sha256
 [^const_sum_general_formula]: When `WOTS_C_CHAIN_BITS` does not divide 128, `base_2b` pads the trailing index with `WOTS_C_CHAIN_BITS * WOTS_C_CHAIN_COUNT - 128` zero low-order bits. The formula accounts for this, so the target remains centered over the actual index distribution. When `128 % WOTS_C_CHAIN_BITS == 0`, then one may use the much simpler formula `ceildiv(WOTS_C_CHAIN_COUNT * (2**WOTS_C_CHAIN_BITS - 1), 2)`. We use the general formula for flexibility across parameter sets.
+[^grafting]: "Grafting Trees: a Fault Attack against the SPHINCS framework", https://eprint.iacr.org/2018/102
+[^sphincs-faults]: "Practical Fault Injection Attacks on SPHINCS", https://eprint.iacr.org/2018/674
