@@ -25,6 +25,7 @@ ALL_STRUCTURES: list[tuple[int, int]] = [
 
 # sweep bounds, shared between the exhaustive tests and the oversized ones
 SIGNATURE_LENGTH_LIMIT = shrincs.SHRINCS_SL_SIGNATURE_SIZE + 32
+PUBKEY_LENGTH_LIMIT = 48 + 16
 
 class FuzzKeygenTest(unittest.TestCase):
   # Key generation must succeed and yield well-formed keys, for each shape
@@ -86,10 +87,17 @@ class FuzzVerifyTest(unittest.TestCase):
       shrincs.shrincs_verify(MESSAGE, rand_bytes(rng, oversized), b"", self.pk)
     )
 
-  # Random public keys must be rejected for both signature kinds.
+  # Random public keys must be rejected
+  @fuzz(cases=PUBKEY_LENGTH_LIMIT + 1)
+  def test_verify_random_pubkey_of_each_length_never_verifies(self, rng, case):
+    blob = rand_bytes(rng, case)
+    for sig in (self.sf_sig, self.sl_sig):
+      self.assertFalse(shrincs.shrincs_verify(MESSAGE, sig, b"", blob))
+
+  # Oversized random pubkeys must also be rejected for both signature kinds.
   @fuzz(cases=100)
-  def test_verify_random_pubkey_never_verifies(self, rng, _):
-    blob = rand_bytes(rng, 48)
+  def test_verify_oversized_random_pubkey_never_verifies(self, rng, _):
+    blob = rand_bytes(rng, rng.randrange(PUBKEY_LENGTH_LIMIT + 1, 4 * PUBKEY_LENGTH_LIMIT))
     for sig in (self.sf_sig, self.sl_sig):
       self.assertFalse(shrincs.shrincs_verify(MESSAGE, sig, b"", blob))
 

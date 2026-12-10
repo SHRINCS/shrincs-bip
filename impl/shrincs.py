@@ -1803,7 +1803,7 @@ def shrincs_sign(
   return bytes([leaf_height]) + R + leaf_index_bytes + fxmss_signature
 
 def shrincs_verify(
-    message: Bytes[:2**61 - 384], signature: bytes, ctx: Bytes[:255], shrincs_pubkey: Bytes[48]
+    message: Bytes[:2**61 - 384], signature: bytes, ctx: Bytes[:255], shrincs_pubkey: bytes
 ) -> bool:
   """
   The SHRINCS verification function. Returns true iff `signature` is a valid stateful or stateless
@@ -1827,12 +1827,16 @@ def shrincs_verify(
       `SHRINCS_SF_SIGNATURE_SIZE_MIN` to `SHRINCS_SF_SIGNATURE_SIZE_MAX`, and the indicator byte
       determines the exact accepted length. Every other length is rejected.
     - `ctx`: a context of at most 255 bytes.
-    - `shrincs_pubkey`: a 48-byte SHRINCS public key.
+    - `shrincs_pubkey`: a candidate SHRINCS public key, of any length. Any length other than 48
+      bytes is not a public key, and is rejected.
   - Output:
     - a boolean indicating if the signature is valid.
 
   This function is used only by the verifier.
   """
+  if len(shrincs_pubkey) != 48:
+    return False
+
   pk_seed = shrincs_pubkey[0:16]
   sl_root = shrincs_pubkey[16:32]
   sf_root = shrincs_pubkey[32:48]
