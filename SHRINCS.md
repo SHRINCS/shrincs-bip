@@ -2223,7 +2223,7 @@ This specification only defines two shapes: BXMSS and UXMSS. For security and pr
 Signers _may_ design custom shapes,[^fxmss_node_index] as the verifier is agnostic to the shape of the signer's FXMSS tree.
 
 To define a custom shape, pick a set `L` of WOTS+C leaf node positions.
-A node position is a non-negative integer tuple `(height, index)`, where `height <= FXMSS_HEIGHT` and `index < 2**FXMSS_INDEX_BITS`.
+A node position is a non-negative integer tuple `(height, index)`, where `height <= FXMSS_HEIGHT` and `index < 2**32`.
 The root of the FXMSS tree is `r = (FXMSS_HEIGHT, 0)`.
 Let `I` be the set of all internal nodes connecting the root `r` to all the leaves in `L`.
 Each internal node at `(h, i)` has child nodes at positions `(h-1, 2*i)` and `(h-1, 2*i + 1)`, both of which must be in the union `L ∪ I`.
