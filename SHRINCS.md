@@ -11,6 +11,7 @@
   Type: Specification
   Assigned: ?
   License: CC0-1.0 OR MIT
+  Discussion: 2026-08-26: https://groups.google.com/g/bitcoindev/c/HbVboXIFiG8
   Version: 0.2.0
 ```
 
