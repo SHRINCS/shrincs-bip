@@ -45,7 +45,7 @@ def generate_keygen_vectors() -> None:
     row = [derived[:48], structure, seckey, pubkey]
     rows.append([hexlify(x).decode() for x in row])
 
-  vec_path = path.join('test_vectors', 'keygen.csv')
+  vec_path = path.join('vectors', 'keygen.csv')
   with open(vec_path, 'w', encoding='utf-8', newline='') as fh:
     w = csv.writer(fh)
     w.writerow(['seed', 'structure', 'seckey', 'pubkey'])
@@ -193,7 +193,7 @@ def generate_signatures_valid_test_vectors() -> None:
       hexlify(signature).decode(),
     ])
 
-  vec_path = path.join('test_vectors', 'signatures_valid.csv')
+  vec_path = path.join('vectors', 'signatures_valid.csv')
   with open(vec_path, 'w', encoding='utf-8', newline='') as fh:
     w = csv.writer(fh)
     w.writerow(['seckey', 'pubkey', 'message', 'ctx', 'opt_rand', 'state_ctr', 'signature'])
@@ -201,7 +201,7 @@ def generate_signatures_valid_test_vectors() -> None:
   write_file_fingerprint(vec_path)
 
 def generate_test_vectors():
-  os.makedirs('test_vectors', exist_ok=True)
+  os.makedirs('vectors', exist_ok=True)
   generate_keygen_vectors()
   generate_signatures_valid_test_vectors()
 
