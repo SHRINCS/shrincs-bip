@@ -101,6 +101,13 @@ class FuzzVerifyTest(unittest.TestCase):
     for sig in (self.sf_sig, self.sl_sig):
       self.assertFalse(shrincs.shrincs_verify(MESSAGE, sig, b"", blob))
 
+  # A context over 255 bytes must be rejected for both signature kinds, not raise.
+  @fuzz(cases=20)
+  def test_verify_oversized_random_ctx_never_verifies(self, rng, _):
+    ctx = rand_bytes(rng, rng.randrange(256, 4 * 256))
+    for sig in (self.sf_sig, self.sl_sig):
+      self.assertFalse(shrincs.shrincs_verify(MESSAGE, sig, ctx, self.pk))
+
   # Flipping one bit of the genuine public key must reject both signature kinds.
   @fuzz(cases=20)
   def test_flipped_bit_in_pubkey_never_verifies(self, rng, _):

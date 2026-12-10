@@ -3149,7 +3149,8 @@ in memory-constrained environments.
     `SHRINCS_SL_SIGNATURE_SIZE` bytes. Stateful signature lengths range from
     `SHRINCS_SF_SIGNATURE_SIZE_MIN` to `SHRINCS_SF_SIGNATURE_SIZE_MAX`, and the indicator byte
     determines the exact accepted length. Every other length is rejected.
-  - `ctx`: a context of at most 255 bytes.
+  - `ctx`: a candidate context, of any length. Any length over 255 bytes is not a context, and
+    is rejected.
   - `shrincs_pubkey`: a candidate SHRINCS public key, of any length. Any length other than 48
     bytes is not a public key, and is rejected.
 - Output:
@@ -3159,8 +3160,11 @@ This function is used only by the verifier.
 
 ```py
 def shrincs_verify(
-    message: Bytes[:2**61 - 384], signature: bytes, ctx: Bytes[:255], shrincs_pubkey: bytes
+    message: Bytes[:2**61 - 384], signature: bytes, ctx: bytes, shrincs_pubkey: bytes
 ) -> bool:
+  if len(ctx) > 255:
+    return False
+
   if len(shrincs_pubkey) != 48:
     return False
 
