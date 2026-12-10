@@ -210,6 +210,17 @@ class FuzzSignTest(unittest.TestCase):
     self.assertEqual(sig[0], shrincs.FXMSS_HEIGHT) # must be stateless sig
     self.assertTrue(shrincs.shrincs_verify(MESSAGE, sig, b"", pk))
 
+  # A context over 255 bytes must fail on both signing paths, not raise.
+  @fuzz(cases=13)
+  def test_sign_oversized_random_ctx_fails(self, rng, case):
+    sk, _, _ = self.keys[case % len(self.keys)]
+    ctx = rand_bytes(rng, rng.randrange(256, 4 * 256))
+    for state_ctr in (0, None):
+      self.assertEqual(
+        shrincs.shrincs_sign(MESSAGE, ctx, sk, state_ctr, None),
+        shrincs.Err(shrincs.ContextTooLong()),
+      )
+
 
 if __name__ == "__main__":
   unittest.main()
