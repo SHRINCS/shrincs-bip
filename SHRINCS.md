@@ -3246,7 +3246,7 @@ A signature produced under such a fault can still pass verification, so verifyin
 Passing random `opt_rand` to `shrincs_sign` does not prevent this either.
 Implementations on hardware where faults are a concern MUST use fault countermeasures, such as computing intermediate XMSS roots twice and comparing the results, or comparing them against cached copies.
 
-This property is unique to SLH-DSA and is not known to be applicable to FXMSS.
+Computation faults during stateful signing are less likely to enable forgeries.
 
 
 ## Reference Implementation
