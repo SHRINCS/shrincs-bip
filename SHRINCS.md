@@ -2312,6 +2312,7 @@ The FXMSS signing function. Produces a deterministic WOTS+C signature at the lea
   - `message_digest`: a 32-byte message digest.
   - `sk_seed`: a 16-byte secret.
   - `leaf_index`: a 64-bit unsigned integer, the index (from the left) of the signing leaf in the FXMSS layer.
+    Must be less than `2**32`.
   - `leaf_height`: an 8-bit unsigned integer, equal to `FXMSS_HEIGHT` minus the depth of the signing leaf.
   - `pk_seed`: a 16-byte public seed.
   - `tree_shape`: an 8-bit unsigned integer, the FXMSS tree shape, either
