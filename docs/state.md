@@ -71,24 +71,26 @@ A simple way to think of this is as a Merkle tree where the leaves are counters.
 When signing, the hardware wallet expects the host to provide the correct counter for the chosen signing key, along with an opening proof to show the state is valid and corresponds to the commitment stored on the hardware wallet.
 The hardware wallet must then update its commitment in non-volatile storage with the next counter or the record of exhaustion *before* creating the signature (see [Store-then-Sign](#store-then-sign)).
 
-Let's say we sign with the third key and use state 5. The host provides the following values to the hardware wallet:
+Let's say we sign with the third key and use state `5`.
+The host provides the counter and its Merkle proof to the hardware wallet.
+The proof contains the right sibling counter `1` and the left subtree hash `y = H(1, 3)`, computed by the host:
 
 ```
       o
     /   \
    /     \
-  o       o
+  y       o
          / \
         5   1
 ```
 
-The hardware wallet can then increment the state counter 5 up to 6, and recalculate a new root using only the proof provided by the host - without being given all the other unchanged state counters.
+Using the counter and its proof, the hardware wallet can increment the state counter from `5` to `6` and recompute the root.
 
 ```
       o
     /   \
    /     \
-  o       o
+  y       o
          / \
         6   1
 ```
@@ -101,10 +103,9 @@ Naively it requires $\log_2(n)$ space as well, but that can be improved via stre
 
 From the device's POV:
 
-- Given the leaf values `5` and `1`, compute two hashes: `x = H(5, 1)` and `x' = H(5+1, 1)`.
-- Given the merkle node `y = H(1, 3)` update `x = H(y, x)` and `x' = H(y, x')`.
-  - Repeat some number of times.
-- Check if `x` matches the commitment stored on the device, and if so update it to `x'`, then sign with the state counter 5.
+- Given the leaf values `5` and `1`, compute the old and updated right subtree hashes `x = H(5, 1)` and `x' = H(6, 1)`.
+- Using the left subtree hash `y` supplied by the host, compute the old and updated roots `H(y, x)` and `H(y, x')`.
+- Check that the old root `H(y, x)` matches the commitment stored on the device. If it matches, store `H(y, x')` as the new commitment before signing with state counter `5`.
 
 This approach requires more round trips between the host and device, but needs very little working memory.
 </details>
@@ -168,7 +169,7 @@ When replicating state to storage media outside the signer's direct control (e.g
   This would admit a denial of service attack where the attacker can force the signer to use the larger and more expensive stateless component, or in the case of UXMSS, force the signer to create a larger-than-expected stateful signature.
 - Adversaries with read control over the media can see your current state counters, leaking information about the signer's internal operations.
 
-To mitigate these risks, the signer should use an authenticated encryption scheme[^hmac] to hide, sign, and authenticate the state uploaded to such a medium.
+To mitigate these risks, the signer should use an authenticated encryption scheme[^authenc] to encrypt and authenticate the state uploaded to such a medium.
 
 
 With a fully authenticated $n$-redundancy state storage setup, as long as at least one storage medium remains secure, even an adversary who can control $n-1$ state storage media cannot cause a SHRINCS signer to use the wrong state - neither too high nor too low.
@@ -196,4 +197,4 @@ More elegant compression algorithms can be optimized specifically to compress UX
 
 ## Footnotes
 
-[^authenc]: If hiding is not a required property, a symmetric signature (e.g. HMAC) suffices to authenticate the state.
+[^authenc]: If confidentiality is unnecessary, a message authentication code such as HMAC suffices to authenticate the state.
