@@ -5,7 +5,7 @@ ARGS         ?=
 
 .PHONY: all test unit integration fuzz lint template vectors clean bip-shrincs
 
-all: test lint template vectors
+all: test lint template vectors bip-shrincs
 
 test:
 	$(PYTHON) -m unittest discover -s tests -t . $(ARGS)
