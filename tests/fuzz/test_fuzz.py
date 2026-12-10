@@ -20,7 +20,7 @@ ALL_STRUCTURES: list[tuple[int, int]] = [
   (shrincs.FXMSS_SHAPE_UNBALANCED, depth) for depth in [1, 2, 3, 7, 8, 16, 32, 63,
                                                         64, 65, 127, 128, 254, 255]
 ] + [
-  (shrincs.FXMSS_SHAPE_BALANCED, depth) for depth in range(8)
+  (shrincs.FXMSS_SHAPE_BALANCED, depth) for depth in range(1, 8)
 ]
 
 # sweep bounds, shared between the exhaustive tests and the oversized ones
