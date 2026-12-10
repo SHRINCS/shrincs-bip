@@ -1661,7 +1661,6 @@ def shrincs_keygen(
     return Err(InvalidFxmssStructure())
   if tree_depth == 0:
     return Err(InvalidFxmssStructure())
-
   if tree_shape == FXMSS_SHAPE_BALANCED and tree_depth > BXMSS_MAX_DEPTH:
     return Err(InvalidFxmssStructure())
 
@@ -1704,21 +1703,18 @@ def shrincs_sf_leaf_select(
     - an 8-bit unsigned integer, equal to `FXMSS_HEIGHT` minus the depth of the next WOTS+C leaf.
 
   Returns `None` if `state_ctr` is `None`, or if it is at least the number of WOTS+C leaves in the
-  FXMSS tree (as defined by its structure). A depth-zero tree has no usable leaf, so a depth-zero
-  key signs only on the stateless path.
+  FXMSS tree (as defined by its structure). A depth-zero tree has no usable leaf; both
+  `shrincs_keygen` and `shrincs_sign` reject a depth-zero structure outright.
 
   This function is only used in the stateful path, and only by the signer.
   """
-  assert sf_structure[0] == FXMSS_SHAPE_UNBALANCED or sf_structure[0] == FXMSS_SHAPE_BALANCED
-  assert sf_structure[0] != FXMSS_SHAPE_BALANCED or sf_structure[1] <= BXMSS_MAX_DEPTH
-
-  if state_ctr is None:
-    return None
-
   tree_shape, tree_depth = sf_structure
 
-  # A depth-zero tree holds no usable WOTS+C leaf.
-  if tree_depth == 0:
+  assert tree_shape == FXMSS_SHAPE_UNBALANCED or tree_shape == FXMSS_SHAPE_BALANCED
+  assert tree_shape != FXMSS_SHAPE_BALANCED or tree_depth <= BXMSS_MAX_DEPTH
+  assert tree_depth != 0
+
+  if state_ctr is None:
     return None
 
   if tree_shape == FXMSS_SHAPE_UNBALANCED:
@@ -1794,7 +1790,8 @@ def shrincs_sign(
   tree_shape, tree_depth = sf_structure
   if tree_shape != FXMSS_SHAPE_UNBALANCED and tree_shape != FXMSS_SHAPE_BALANCED:
     return Err(InvalidFxmssStructure())
-
+  if tree_depth == 0:
+    return Err(InvalidFxmssStructure())
   if tree_shape == FXMSS_SHAPE_BALANCED and tree_depth > BXMSS_MAX_DEPTH:
     return Err(InvalidFxmssStructure())
 

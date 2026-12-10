@@ -2237,8 +2237,9 @@ This specification only defines two shapes: BXMSS and UXMSS. For security and pr
 - BXMSS depths above `BXMSS_MAX_DEPTH` are invalid. Generating a tree at a supported depth can still be impractical.
 - A tree of depth 0 has no stateful signatures, whatever its shape.
   Its root is the only position a WOTS+C leaf could occupy, and a signature made there carries no authentication path, so it falls below `FXMSS_SIGNATURE_SIZE_MIN` and every verifier rejects it.
-  Signers MUST NOT issue a stateful signature under a depth-zero key; every state counter falls back to the stateless path.
+  Signers MUST NOT use a depth-zero tree; `shrincs_keygen` and `shrincs_sign` both return `Err(InvalidFxmssStructure())` for a BXMSS or UXMSS tree of depth zero.
   The signature counts given for each shape above therefore apply only from depth 1 upwards.
+- Custom shapes may assign arbitrary meaning to the `depth` byte, so `depth == 0` for custom shapes does not necessarily mean the structure generates a depth-zero FXMSS tree.
 - Implementations must take care when using SHRINCS secret keys imported from untrusted sources, especially if depending on shape and depth bytes for security-critical logic.
 
 
@@ -2950,7 +2951,6 @@ def shrincs_keygen(
     return Err(InvalidFxmssStructure())
   if tree_depth == 0:
     return Err(InvalidFxmssStructure())
-
   if tree_shape == FXMSS_SHAPE_BALANCED and tree_depth > BXMSS_MAX_DEPTH:
     return Err(InvalidFxmssStructure())
 
@@ -3001,8 +3001,8 @@ next WOTS+C leaf for the given `sf_structure` and `state_ctr`.
   - an 8-bit unsigned integer, equal to `FXMSS_HEIGHT` minus the depth of the next WOTS+C leaf.
 
 Returns `None` if `state_ctr` is `None`, or if it is at least the number of WOTS+C leaves in the
-FXMSS tree (as defined by its structure). A depth-zero tree has no usable leaf, so a depth-zero
-key signs only on the stateless path.
+FXMSS tree (as defined by its structure). A depth-zero tree has no usable leaf; both
+`shrincs_keygen` and `shrincs_sign` reject a depth-zero structure outright.
 
 This function is only used in the stateful path, and only by the signer.
 
@@ -3010,16 +3010,13 @@ This function is only used in the stateful path, and only by the signer.
 def shrincs_sf_leaf_select(
     sf_structure: Bytes[2], state_ctr: Optional[UInt64]
 ) -> Optional[tuple[UInt64, UInt8]]:
-  assert sf_structure[0] == FXMSS_SHAPE_UNBALANCED or sf_structure[0] == FXMSS_SHAPE_BALANCED
-  assert sf_structure[0] != FXMSS_SHAPE_BALANCED or sf_structure[1] <= BXMSS_MAX_DEPTH
-
-  if state_ctr is None:
-    return None
-
   tree_shape, tree_depth = sf_structure
 
-  # A depth-zero tree holds no usable WOTS+C leaf.
-  if tree_depth == 0:
+  assert tree_shape == FXMSS_SHAPE_UNBALANCED or tree_shape == FXMSS_SHAPE_BALANCED
+  assert tree_shape != FXMSS_SHAPE_BALANCED or tree_depth <= BXMSS_MAX_DEPTH
+  assert tree_depth != 0
+
+  if state_ctr is None:
     return None
 
   if tree_shape == FXMSS_SHAPE_UNBALANCED:
@@ -3101,7 +3098,8 @@ def shrincs_sign(
   tree_shape, tree_depth = sf_structure
   if tree_shape != FXMSS_SHAPE_UNBALANCED and tree_shape != FXMSS_SHAPE_BALANCED:
     return Err(InvalidFxmssStructure())
-
+  if tree_depth == 0:
+    return Err(InvalidFxmssStructure())
   if tree_shape == FXMSS_SHAPE_BALANCED and tree_depth > BXMSS_MAX_DEPTH:
     return Err(InvalidFxmssStructure())
 
@@ -3244,7 +3242,7 @@ def shrincs_verify(
 ## On Signing Fallibility
 
 `shrincs_sign` returns `Err(ContextTooLong())` if `ctx` is longer than 255 bytes, as SLH-DSA signing returns an error for such a context.
-`shrincs_sign` returns `Err(InvalidFxmssStructure())` if the secret key encodes an unknown FXMSS shape or a balanced depth above `BXMSS_MAX_DEPTH`.
+`shrincs_sign` returns `Err(InvalidFxmssStructure())` if the secret key encodes an unknown FXMSS shape, a depth of zero, or a balanced depth above `BXMSS_MAX_DEPTH`.
 With a supported structure, the stateful signer can return `Err(WotsCGrindExhausted())` when `wots_c_grind_to_constant_sum` exhausts its attempts.
 This failure propagates through `wots_c_sign` and `fxmss_sign` to `shrincs_sign`.
 

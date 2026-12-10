@@ -42,7 +42,11 @@ SEED2 = bytes.fromhex(
 # supported by the reference signer code.
 REFUSED_STRUCTURES = [
   bytes([shape, 3]) for shape in range(2, 256)
-] + [bytes([FXMSS_SHAPE_BALANCED, BXMSS_MAX_DEPTH + 1])]
+] + [
+  bytes([FXMSS_SHAPE_BALANCED, BXMSS_MAX_DEPTH + 1]),
+  bytes([FXMSS_SHAPE_UNBALANCED, 0]),
+  bytes([FXMSS_SHAPE_BALANCED, 0]),
+]
 
 def flip_bit(data: bytes, index: int) -> bytes:
   """
@@ -313,19 +317,7 @@ class StatelessSigningTest(unittest.TestCase):
     assert not isinstance(sig_b, Err), sig_b
     self.assertEqual(sig_a, sig_b)
 
-  # A depth-zero tree is rejected by key generation, for either shape.
-  def test_depth_zero_key_is_rejected(self):
-    for structure in (
-      bytes([FXMSS_SHAPE_BALANCED, 0]),
-      bytes([FXMSS_SHAPE_UNBALANCED, 0]),
-    ):
-      with self.subTest(structure=structure.hex()):
-        self.assertEqual(
-          shrincs_keygen(SEED1, structure),
-          Err(InvalidFxmssStructure()),
-        )
-
-  # Unknown FXMSS shapes are refused even when signing statelessly.
+  # Unsupported structures are refused even when signing statelessly.
   def test_stateless_signing_refuses_unsupported_structure(self):
     keypair = shrincs_keygen(SEED1, bytes([FXMSS_SHAPE_UNBALANCED, 3]))
     assert not isinstance(keypair, Err), keypair
