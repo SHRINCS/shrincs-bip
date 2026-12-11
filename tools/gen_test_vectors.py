@@ -399,6 +399,7 @@ def missing_context(fx: Fixture) -> InvalidSignatureVector:
     raise ValueError(f'signing failed for missing-context vector: {sig.error!r}')
   return fx.mutation(
     comment=f'Context string mismatch: signature made under an empty context ({fx.path})',
+    sig=sig,
     ctx=b'other-context',
   )
 
