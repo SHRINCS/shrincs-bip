@@ -1,9 +1,10 @@
-from typing import Optional
+from typing import NamedTuple, Optional
 from impl import shrincs
 from binascii import hexlify, unhexlify
 import csv
 import os
 from os import path
+
 
 def write_file_fingerprint(fpath: str):
   """
@@ -16,12 +17,23 @@ def write_file_fingerprint(fpath: str):
     fh.write(hexlify(fingerprint) + b'\n')
 
 
+def flip_bit(data: bytes, index: int) -> bytes:
+  """
+  Return a copy of `data` with the bit at index `index` flipped, counting bits
+  from the most significant bit of the first byte.
+  """
+  mutated = bytearray(data)
+  mutated[index // 8] ^= 0x80 >> (index % 8)
+  return bytes(mutated)
+
+
 class KeygenVectorInput:
   """The inputs to deterministically generate a keygen test vector."""
   def __init__(self, seed: bytes, balanced: bool, depth: int):
     self.seed = seed
     self.balanced = balanced
     self.depth = depth
+
 
 KEYGEN_TEST_VEC_INPUTS = [
   KeygenVectorInput(seed=b"bxmss-5", balanced=True, depth=5),
@@ -31,6 +43,7 @@ KEYGEN_TEST_VEC_INPUTS = [
   KeygenVectorInput(seed=b"uxmss-8", balanced=False, depth=8),
   KeygenVectorInput(seed=b"uxmss-255", balanced=False, depth=255),
 ]
+
 
 def generate_keygen_vectors() -> None:
   rows = []
@@ -133,6 +146,54 @@ SIGNATURES_VALID_TEST_VEC_INPUTS = [
     opt_rand=None
   ),
 
+  # UXMSS depth 32, 31st leaf: index 1 at depth 31
+  SignVectorInput(
+    message=b"hello",
+    ctx=b"",
+    seckey=unhexlify(
+      b"849f3f161d4492431accc55c6995c4a7" +
+      b"8ea6f0af01653da4121c330c7ec89543" +
+      b"50cc83a3f94c1e06d1922f7c1996bf51" +
+      b"14dabe85ae3da81d17155287a1c2fcbe" +
+      b"0020" +
+      b"6d93d9b1632dd13f8c7192bb8a18d596"
+    ),
+    state_ctr=30,
+    opt_rand=None
+  ),
+
+  # UXMSS depth 40, 39th leaf: index 1 at depth 39
+  SignVectorInput(
+    message=b"hello",
+    ctx=b"",
+    seckey=unhexlify(
+      b"27c470e262300e8f3f88e4b33bf3b82f" +
+      b"f92984497cdb286c85c3107ab688f7db" +
+      b"88292ea25cfb71cf06d546aec3856742" +
+      b"1c2f2a1da29afeab06f9d2c80f5dbe96" +
+      b"0028" +
+      b"9ce7352723337a445135a110db1f6447"
+    ),
+    state_ctr=38,
+    opt_rand=None
+  ),
+
+  # UXMSS depth 64, 63rd leaf: index 1 at depth 63
+  SignVectorInput(
+    message=b"hello",
+    ctx=b"",
+    seckey=unhexlify(
+      b"0b01ada39bf4d6d322fb8159223a54c1" +
+      b"969732cf7b0fe111e163401dfd3a8273" +
+      b"bd3f0d7282ea1c003115b57b430cdfe9" +
+      b"c917df70edaa0dfe211fce230f48236f" +
+      b"0040" +
+      b"066d76ceae7231b4bc3417776170d265"
+    ),
+    state_ctr=62,
+    opt_rand=None
+  ),
+
   # UXMSS depth 255, 65th leaf: index 1 at depth 65, exceeding FXMSS_INDEX_BITS.
   SignVectorInput(
     message=b"hello",
@@ -165,6 +226,7 @@ SIGNATURES_VALID_TEST_VEC_INPUTS = [
     opt_rand=None
   ),
 ]
+
 
 def generate_signatures_valid_test_vectors() -> None:
   rows = []
@@ -200,10 +262,404 @@ def generate_signatures_valid_test_vectors() -> None:
     w.writerows(rows)
   write_file_fingerprint(vec_path)
 
-def generate_test_vectors():
+class InvalidSignatureVector(NamedTuple):
+  """A single negative test vector."""
+  comment: str
+  pubkey: bytes
+  message: bytes
+  ctx: bytes
+  opt_rand: Optional[bytes]
+  state_ctr: Optional[int]
+  signature: bytes
+
+
+class Fixture:
+  """A valid base signature and its inputs, carried through the case builders."""
+  def __init__(self, inp: SignVectorInput):
+    self.inp = inp
+    sig = shrincs.shrincs_sign(
+      self.inp.message,
+      self.inp.ctx,
+      self.inp.seckey,
+      self.inp.state_ctr,
+      self.inp.opt_rand,
+    )
+    if isinstance(sig, shrincs.Err):
+      raise ValueError(f'signing failed for base fixture (state_ctr={self.inp.state_ctr!r}): {sig.error!r}')
+    self.pubkey = shrincs.shrincs_pubkey_from_seckey(self.inp.seckey)
+    if not shrincs.shrincs_verify(self.inp.message, sig, self.inp.ctx, self.pubkey):
+      raise ValueError(f'verification failed for base fixture (state_ctr={self.inp.state_ctr!r})')
+    self.sig = sig
+    self.path = 'stateful' if self.inp.state_ctr is not None else 'stateless'
+
+  def mutation(self, comment: str, **changes) -> InvalidSignatureVector:
+    return InvalidSignatureVector(
+      comment=comment,
+      pubkey=changes.get('pubkey', self.pubkey),
+      message=changes.get('message', self.inp.message),
+      ctx=changes.get('ctx', self.inp.ctx),
+      opt_rand=changes.get('opt_rand', self.inp.opt_rand),
+      state_ctr=changes.get('state_ctr', self.inp.state_ctr),
+      signature=changes.get('signature', self.sig),
+    )
+
+
+def message_flip(fx: Fixture) -> InvalidSignatureVector:
+  index = 8 * len(fx.inp.message) // 2
+  return fx.mutation(
+    comment=f'Bit flipped in the message ({fx.path})',
+    message=flip_bit(fx.inp.message, index),
+  )
+
+
+def sl_root_flip(fx: Fixture) -> InvalidSignatureVector:
+  """Flip a bit inside the sl_root portion of the public key."""
+  index = 8 * 16 + 3
+  return fx.mutation(
+    comment=f'Bit flipped in the sl_root portion of the pubkey ({fx.path})',
+    pubkey=flip_bit(fx.pubkey, index),
+  )
+
+
+def sf_root_flip(fx: Fixture) -> InvalidSignatureVector:
+  """Flip a bit inside the sf_root portion of the public key."""
+  index = 8 * 32 + 3
+  return fx.mutation(
+    comment=f'Bit flipped in the sf_root portion of the pubkey ({fx.path})',
+    pubkey=flip_bit(fx.pubkey, index),
+  )
+
+
+def empty_pubkey(fx: Fixture) -> InvalidSignatureVector:
+  return fx.mutation(
+    comment=f'Empty pubkey ({fx.path})',
+    pubkey=b'',
+  )
+
+
+def randomizer_flip(fx: Fixture) -> InvalidSignatureVector:
+  """
+  Flip a bit in the R field (the first 16 bytes of the signature, right
+  after the indicator byte). This holds on both the stateful and the
+  stateless path.
+  """
+  mutated = bytearray(fx.sig)
+  mutated[1] ^= 0x80
+  return fx.mutation(
+    comment=f'Bit flipped in the randomizer ({fx.path})',
+    signature=bytes(mutated),
+  )
+
+
+def signature_body_flip(fx: Fixture) -> InvalidSignatureVector:
+  """Flip the most significant bit of the last byte of the signature body."""
+  mutated = bytearray(fx.sig)
+  mutated[-1] ^= 0x80
+  return fx.mutation(
+    comment=f'Bit flipped in the signature body ({fx.path})',
+    signature=bytes(mutated),
+  )
+
+
+def trailing_zero_byte(fx: Fixture) -> InvalidSignatureVector:
+  return fx.mutation(
+    comment=f'Zero byte appended to the signature ({fx.path})',
+    signature=fx.sig + b'\x00',
+  )
+
+
+def trailing_random_bytes(fx: Fixture) -> InvalidSignatureVector:
+  """
+  Append 16 deterministic stand-in "random" bytes, derived from the
+  fixture.
+  """
+  garbage = shrincs.sha256(fx.inp.message + b'trailing-random-bytes')[:16]
+  return fx.mutation(
+    comment=f'16 random bytes appended to the signature ({fx.path})',
+    signature=fx.sig + garbage,
+  )
+
+
+def empty_signature(fx: Fixture) -> InvalidSignatureVector:
+  return fx.mutation(
+    comment=f'Empty signature ({fx.path})',
+    signature=b'',
+  )
+
+
+def missing_context(fx: Fixture) -> InvalidSignatureVector:
+  """
+  Demonstrate context binding. Re-sign under an empty context and present the
+  signature under a non-empty context, so the context-binding check fails.
+  """
+  sig = shrincs.shrincs_sign(
+    fx.inp.message, b'', fx.inp.seckey, fx.inp.state_ctr, fx.inp.opt_rand
+  )
+  if isinstance(sig, shrincs.Err):
+    raise ValueError(f'signing failed for missing-context vector: {sig.error!r}')
+  return fx.mutation(
+    comment=f'Context string mismatch: signature made under an empty context ({fx.path})',
+    signature=sig,
+    ctx=b'other-context',
+  )
+
+
+def extra_context(fx: Fixture) -> InvalidSignatureVector:
+  """
+  Demonstrate context binding. Re-sign under a non-empty context and present the
+  signature under an empty context, so the context-binding check fails.
+  """
+  sig = shrincs.shrincs_sign(
+    fx.inp.message, b'other-context', fx.inp.seckey, fx.inp.state_ctr, fx.inp.opt_rand
+  )
+  if isinstance(sig, shrincs.Err):
+    raise ValueError(f'signing failed for extra-context vector: {sig.error!r}')
+  return fx.mutation(
+    comment=f'Context string mismatch: signature made under a non-empty context ({fx.path})',
+    signature=sig,
+    ctx=b'',
+  )
+
+
+def incorrect_indicator(fx: Fixture) -> InvalidSignatureVector:
+  assert fx.path == 'stateful'
+  mutated = bytearray(fx.sig)
+  mutated[0] ^= 0x02
+  return fx.mutation(
+    comment='Incorrect indicator byte (stateful)',
+    signature=bytes(mutated),
+  )
+
+
+def incorrect_wots_c_counter(fx: Fixture) -> InvalidSignatureVector:
+  assert fx.path == 'stateful'
+  leaf_depth = shrincs.FXMSS_HEIGHT - fx.sig[0]
+  leaf_index_size = shrincs.ceildiv(min(leaf_depth, shrincs.FXMSS_INDEX_BITS), 8)
+  counter_offset = 1 + 16 + leaf_index_size
+  counter = (int.from_bytes(fx.sig[counter_offset:counter_offset + 2]) + 1) & 0xFFFF
+  mutated = bytearray(fx.sig)
+  mutated[counter_offset:counter_offset + 2] = counter.to_bytes(2)
+  return fx.mutation(
+    comment='Incorrect WOTS+C counter: no longer maps to the index set of the signed chains (stateful)',
+    signature=bytes(mutated),
+  )
+
+
+def invalid_wots_c_signature(fx: Fixture) -> InvalidSignatureVector:
+  assert fx.path == 'stateful'
+
+  # Sign with a WOTS+C chain iterator that over-increments every chain by one
+  # step, leaving the grinding counter untouched. Only the WOTS+C signature is
+  # affected: `wots_c_pubkey_gen` calls this function with
+  # stop = 2**WOTS_C_CHAIN_BITS - 1, which is clamped, so the authentication
+  # path stays faithful to the tree.
+  original_chain_iter = shrincs.wots_c_chain_iter
+
+  def over_incremented_chain_iter(
+    node: bytes,
+    start: int,
+    stop: int,
+    pk_seed: bytes,
+    node_height: int,
+    node_index: int,
+    chain_index: int,
+  ) -> bytes:
+    over = min(stop + 1, 2 ** shrincs.WOTS_C_CHAIN_BITS - 1)
+    return original_chain_iter(
+      node, start, over, pk_seed, node_height, node_index, chain_index
+    )
+
+  shrincs.wots_c_chain_iter = over_incremented_chain_iter
+  try:
+    sig = shrincs.shrincs_sign(
+      fx.inp.message, fx.inp.ctx, fx.inp.seckey, fx.inp.state_ctr, fx.inp.opt_rand
+    )
+  finally:
+    shrincs.wots_c_chain_iter = original_chain_iter
+
+  if isinstance(sig, shrincs.Err):
+    raise ValueError(f'signing failed for invalid WOTS+C signature: {sig.error!r}')
+
+  return fx.mutation(
+    comment='Invalid WOTS+C signature: correct target sum, chains not incremented correctly (stateful)',
+    signature=sig,
+  )
+
+
+def invalid_wots_c_constant_sum(fx: Fixture) -> InvalidSignatureVector:
+  """
+  Sign with a grinding function that accepts the first counter whose index set
+  does NOT sum to WOTS_C_CONSTANT_SUM, rather than the first one that does. The
+  WOTS+C chains are then correct for some invalid-sum index set, so a correct
+  constant-sum check would be the only reason verification fails for this vector.
+  """
+  assert fx.path == 'stateful'
+
+  def grind_to_first_non_constant_sum(
+      pk_seed: bytes,
+      message_digest: bytes,
+      node_height: int,
+      node_index: int,
+  ) -> shrincs.Result[tuple[int, list[int]], shrincs.WotsCGrindExhausted]:
+    for counter in range(2 ** 16):
+      hashed = shrincs.H_grind(
+        pk_seed, shrincs.WotsCGrind(node_height, node_index), message_digest, counter
+      )
+      indexes = shrincs.base_2b(hashed, shrincs.WOTS_C_CHAIN_BITS, shrincs.WOTS_C_CHAIN_COUNT)
+      if sum(indexes) != shrincs.WOTS_C_CONSTANT_SUM:
+        return (counter, indexes)
+    return shrincs.Err(shrincs.WotsCGrindExhausted())
+
+  original_grind = shrincs.wots_c_grind_to_constant_sum
+  shrincs.wots_c_grind_to_constant_sum = grind_to_first_non_constant_sum
+  try:
+    sig = shrincs.shrincs_sign(
+      fx.inp.message, fx.inp.ctx, fx.inp.seckey, fx.inp.state_ctr, fx.inp.opt_rand
+    )
+  finally:
+    shrincs.wots_c_grind_to_constant_sum = original_grind
+
+  if isinstance(sig, shrincs.Err):
+    raise ValueError(f'signing failed for non-constant-sum WOTS+C vector: {sig.error!r}')
+
+  return fx.mutation(
+    comment="Invalid WOTS+C constant sum: chains match the index set of the carried counter,"
+            " which does not sum to the target (stateful)",
+    signature=sig,
+  )
+
+
+def invalid_fxmss_node_index(fx: Fixture) -> InvalidSignatureVector:
+  """
+  Overwrite the encoded FXMSS node index so it no longer points at the leaf the
+  signature was made with. Where possible we use the smallest out-of-range value,
+  2**leaf_depth. This should hit the verifier's check which asserts an index below
+  2**leaf_depth. Otherwise the next in-range index is used.
+  """
+  assert fx.path == 'stateful'
+  leaf_depth = shrincs.FXMSS_HEIGHT - fx.sig[0]
+  leaf_index_size = shrincs.ceildiv(min(leaf_depth, shrincs.FXMSS_INDEX_BITS), 8)
+  index_offset = 17
+
+  if leaf_depth < shrincs.FXMSS_INDEX_BITS and leaf_depth % 8 != 0:
+    mutated_index = 2 ** leaf_depth
+  else:
+    leaf_index = int.from_bytes(fx.sig[index_offset:index_offset + leaf_index_size])
+    mutated_index = leaf_index + 1
+    assert mutated_index < 256 ** leaf_index_size
+
+  mutated = bytearray(fx.sig)
+  mutated[index_offset:index_offset + leaf_index_size] = mutated_index.to_bytes(leaf_index_size)
+  return fx.mutation(
+    comment='Invalid FXMSS node index (stateful)',
+    signature=bytes(mutated),
+  )
+
+
+def invalid_wots_tw_signature(fx: Fixture) -> InvalidSignatureVector:
+  assert fx.path == 'stateless'
+
+  # Sign with a WOTS-TW chain iterator that over-increments every chain by one
+  # step. Only the WOTS-TW signatures are affected: `wots_tw_pubkey_gen` calls
+  # this function with stop = 2**WOTS_TW_CHAIN_BITS - 1, which is clamped, so
+  # the Merkle authentication path stays faithful to the tree.
+  original_chain_iter = shrincs.wots_tw_chain_iter
+
+  def over_incremented_chain_iter(
+    node: bytes,
+    start: int,
+    stop: int,
+    pk_seed: bytes,
+    layer: int,
+    tree_address: int,
+    keypair_index: int,
+    chain_index: int,
+  ) -> bytes:
+    over = min(stop + 1, 2 ** shrincs.WOTS_TW_CHAIN_BITS - 1)
+    return original_chain_iter(
+      node, start, over, pk_seed, layer, tree_address, keypair_index, chain_index
+    )
+
+  shrincs.wots_tw_chain_iter = over_incremented_chain_iter
+  try:
+    sig = shrincs.shrincs_sign(
+      fx.inp.message, fx.inp.ctx, fx.inp.seckey, fx.inp.state_ctr, fx.inp.opt_rand
+    )
+  finally:
+    shrincs.wots_tw_chain_iter = original_chain_iter
+
+  if isinstance(sig, shrincs.Err):
+    raise ValueError(f'signing failed for invalid WOTS-TW signature: {sig.error!r}')
+
+  return fx.mutation(
+    comment='Invalid WOTS-TW signature: correct checksum, chains not incremented correctly (stateless)',
+    signature=sig,
+  )
+
+
+def generate_signatures_invalid_test_vectors() -> None:
+  vectors = []
+  for inp in SIGNATURES_VALID_TEST_VEC_INPUTS:
+    fx = Fixture(inp)
+
+    # Generic mutations
+    vectors += [
+      message_flip(fx),
+      sl_root_flip(fx),
+      sf_root_flip(fx),
+      empty_pubkey(fx),
+      randomizer_flip(fx),
+      signature_body_flip(fx),
+      trailing_zero_byte(fx),
+      trailing_random_bytes(fx),
+      empty_signature(fx),
+      missing_context(fx),
+      extra_context(fx),
+    ]
+
+    # Stateful-only mutations
+    if fx.path == 'stateful':
+      vectors += [
+        incorrect_indicator(fx),
+        incorrect_wots_c_counter(fx),
+        invalid_wots_c_signature(fx),
+        invalid_wots_c_constant_sum(fx),
+        invalid_fxmss_node_index(fx),
+      ]
+
+    # Stateless-only mutations
+    else:
+      vectors.append(invalid_wots_tw_signature(fx))
+
+  for vec in vectors:
+    if shrincs.shrincs_verify(vec.message, vec.signature, vec.ctx, vec.pubkey):
+      raise ValueError(f'negative vector unexpectedly verifies: {vec.comment!r}')
+
+  rows = []
+  for vec in vectors:
+    rows.append([
+      vec.comment,
+      hexlify(vec.pubkey).decode(),
+      hexlify(vec.message).decode(),
+      hexlify(vec.ctx).decode(),
+      '' if vec.opt_rand is None else hexlify(vec.opt_rand).decode(),
+      '' if vec.state_ctr is None else vec.state_ctr,
+      hexlify(vec.signature).decode(),
+    ])
+
+  vec_path = path.join('vectors', 'signatures_invalid.csv')
+  with open(vec_path, 'w', encoding='utf-8', newline='') as fh:
+    w = csv.writer(fh)
+    w.writerow(['comment', 'pubkey', 'message', 'ctx', 'opt_rand', 'state_ctr', 'signature'])
+    w.writerows(rows)
+  write_file_fingerprint(vec_path)
+
+
+def generate_test_vectors() -> None:
   os.makedirs('vectors', exist_ok=True)
   generate_keygen_vectors()
   generate_signatures_valid_test_vectors()
+  generate_signatures_invalid_test_vectors()
 
 if __name__ == "__main__":
   generate_test_vectors()
