@@ -1,7 +1,7 @@
 from math import log2
 from dataclasses import dataclass
 
-from ..shrincs import ceildiv, SHRINCS_SECURITY_BITS
+from ..shrincs import ceildiv, FXMSS_INDEX_BITS, SHRINCS_SECURITY_BITS
 from .common import num_messages_sum, sha256_compressions
 
 
@@ -97,7 +97,7 @@ class StatefulParameterSet:
     Byte size of a stateful signature over a WOTS+C tree of `depth`.
     Setting `depth = 1` yields `SHRINCS_SF_SIGNATURE_SIZE_MIN`.
     """
-    return 1 + 16 + ceildiv(min(depth, 64), 8) + (2 + self.chains_size() + 16 * depth)
+    return 1 + 16 + ceildiv(min(depth, FXMSS_INDEX_BITS), 8) + (2 + self.chains_size() + 16 * depth)
 
   def verify_compressions(self, depth: int) -> int:
     """
