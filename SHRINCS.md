@@ -360,11 +360,13 @@ Meanwhile, the FXMSS verifier is left open to accept signatures from unorthodox 
 FXMSS admits trees of depth at most <!-- CONST START FXMSS_HEIGHT -->255<!-- CONST END FXMSS_HEIGHT -->.
 FXMSS node indices are at most <!-- CONST START FXMSS_INDEX_BITS -->32<!-- CONST END FXMSS_INDEX_BITS --> bits wide, so BXMSS trees are limited to depth <!-- CONST START BXMSS_MAX_DEPTH -->32<!-- CONST END BXMSS_MAX_DEPTH -->.
 A BXMSS tree at that depth contains 2<sup><!-- CONST START BXMSS_MAX_DEPTH -->32<!-- CONST END BXMSS_MAX_DEPTH --></sup> WOTS+C leaves.
+An FXMSS shape which maximizes indexable leaf surface can hold up to \~2<sup><!-- CONST START FXMSS_MAX_LEAVES_LOG -->38.81<!-- CONST END FXMSS_MAX_LEAVES_LOG --></sup> WOTS+C leaves.
+
 However, this is impractical because FXMSS is a single-tree design XMSS-variant.
 A single-tree design puts a fundamental limit on the signer: *The signature budget is limited to the number of WOTS+C keys that can be constructed **up-front,*** during key-generation.
 This is because all WOTS+C keys in FXMSS must be arranged into a single merkle tree, whose root must be known before the SHRINCS public key can be fully computed.
 
-Assuming an extremely well-optimized and highly-parallel GPU implementation of WOTS+C, key-generation which can execute one SHA-256 compression per nanosecond on average, the most WOTS+C keys this signer could generate per second would be about 2<sup>21</sup>, or about 2<sup>32</sup> WOTS+C keys per hour.
+Assuming an extremely well-optimized and highly-parallel GPU implementation of WOTS+C key-generation which can execute one SHA-256 compression per nanosecond on average, the most WOTS+C keys this signer could generate per second would be about 2<sup>21</sup>, or about 2<sup>33</sup> WOTS+C keys per hour.
 Only after generating a suitable number of these WOTS+C keys can SHRINCS key-generation be completed.
 
 Let's be optimistic and assume this high-speed signer allocates one minute for stateful key generation.
@@ -382,6 +384,20 @@ XMSS<sup>MT</sup> allows signers to use SPHINCS-style hypertrees to keep key-gen
 SHRINCS opts not to support XMSS<sup>MT</sup>, due to the additional code complexity, attack surface, and challenging security interplay with flexible tree structures that would be introduced.
 High-frequency off-chain use-cases can be handled adequately by the stateless component of SHRINCS, which has sufficient signature budget (2<sup>40</sup>) to allow a 1000 TPS Lightning channel to operate continuously for over 30 years.
 The additional size of stateless signatures only becomes a problem in rare non-cooperative edge cases where force-closures are needed.
+
+
+### Why is the FXMSS index limited to <!-- CONST START FXMSS_INDEX_BITS -->32<!-- CONST END FXMSS_INDEX_BITS --> bits?
+
+The FXMSS `leaf_index` is decoded from the signature as a <!-- CONST START FXMSS_INDEX_BITS -->32<!-- CONST END FXMSS_INDEX_BITS -->-bit integer.
+Its maximum valid encoded value in the signature is at depth <!-- CONST START FXMSS_INDEX_BITS -->32<!-- CONST END FXMSS_INDEX_BITS --> or greater, where the highest index is `2**FXMSS_INDEX_BITS - 1`.
+Higher index values cannot be encoded.
+
+Yet, in the FXMSS `ADRS` encoding, we encode the leaf index field with 8 bytes big-endian, so some leading bits are always zero.
+One may wonder: Why not support full 64-bit FXMSS leaf indexing?
+
+The concrete bound for the stateful path in [the security analysis](https://github.com/SHRINCS/Security-Analysis) weakens as the number of WOTS+C leaves in the FXMSS tree grows.
+To address this, we must restrict the size of FXMSS trees.
+With a maximum leaf index size of <!-- CONST START FXMSS_INDEX_BITS -->32<!-- CONST END FXMSS_INDEX_BITS --> bits, signers can create at most \~2<sup><!-- CONST START FXMSS_MAX_LEAVES_LOG -->38.81<!-- CONST END FXMSS_MAX_LEAVES_LOG --></sup> WOTS+C leaves with a special shape that maximizes indexable leaf surface in the tree.
 
 
 ### What about hardware wallets?
@@ -2299,7 +2315,6 @@ Nodes in `L` have no children.
 
 The requirements for a custom shape are as follows.
 
-- `|L| <= 2**FXMSS_INDEX_BITS`.
 - `L` must not contain the root node `r`.
 - The sets `L` and `I` must be fully determined by the `shape` and `depth` bytes at key generation time, and must never change for that key.
 - The sets `L` and `I` must not intersect, i.e. an FXMSS node can be a leaf node _or_ an internal node, but not both.

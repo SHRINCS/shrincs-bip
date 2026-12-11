@@ -22,6 +22,9 @@ STATELESS = StatelessParameterSet(
 # performance metrics templated into the specification.
 STATEFUL = StatefulParameterSet(WOTS_C_CHAIN_BITS)
 
+# The most FXMSS leaves admitted by the FXMSS_INDEX_BITS node index.
+FXMSS_MAX_LEAVES_LOG = round(log2(STATEFUL.fxmss_max_leaves()), 2)
+
 SLH_DSA_SHA2_128s = StatelessParameterSet(h=63, d=7, a=12, k=14, log_w=4, qs=2**64, tsec=128)
 
 # For reference. Subtract 1 for the indicator byte.
