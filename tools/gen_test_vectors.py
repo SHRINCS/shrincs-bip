@@ -485,6 +485,49 @@ def invalid_wots_c_signature(fx: Fixture) -> InvalidSignatureVector:
   )
 
 
+def invalid_wots_c_constant_sum(fx: Fixture) -> InvalidSignatureVector:
+  """
+  Sign with a grinding function that accepts the first counter whose index set
+  does NOT sum to WOTS_C_CONSTANT_SUM, rather than the first one that does. The
+  WOTS+C chains are then correct for some invalid-sum index set, so a correct
+  constant-sum check would be the only reason verification fails for this vector.
+  """
+  assert fx.path == 'stateful'
+
+  def grind_to_first_non_constant_sum(
+      pk_seed: bytes,
+      message_digest: bytes,
+      node_height: int,
+      node_index: int,
+  ) -> shrincs.Result[tuple[int, list[int]], shrincs.WotsCGrindExhausted]:
+    for counter in range(2 ** 16):
+      hashed = shrincs.H_grind(
+        pk_seed, shrincs.WotsCGrind(node_height, node_index), message_digest, counter
+      )
+      indexes = shrincs.base_2b(hashed, shrincs.WOTS_C_CHAIN_BITS, shrincs.WOTS_C_CHAIN_COUNT)
+      if sum(indexes) != shrincs.WOTS_C_CONSTANT_SUM:
+        return (counter, indexes)
+    return shrincs.Err(shrincs.WotsCGrindExhausted())
+
+  original_grind = shrincs.wots_c_grind_to_constant_sum
+  shrincs.wots_c_grind_to_constant_sum = grind_to_first_non_constant_sum
+  try:
+    sig = shrincs.shrincs_sign(
+      fx.inp.message, fx.inp.ctx, fx.inp.seckey, fx.inp.state_ctr, fx.inp.opt_rand
+    )
+  finally:
+    shrincs.wots_c_grind_to_constant_sum = original_grind
+
+  if isinstance(sig, shrincs.Err):
+    raise ValueError(f'signing failed for non-constant-sum WOTS+C vector: {sig.error!r}')
+
+  return fx.mutation(
+    comment="Invalid WOTS+C constant sum: chains match the index set of the carried counter,"
+            " which does not sum to the target (stateful)",
+    signature=sig,
+  )
+
+
 def invalid_fxmss_node_index(fx: Fixture) -> InvalidSignatureVector:
   """
   Overwrite the encoded FXMSS node index so it no longer points at the leaf the
@@ -579,6 +622,7 @@ def generate_signatures_invalid_test_vectors() -> None:
         incorrect_indicator(fx),
         incorrect_wots_c_counter(fx),
         invalid_wots_c_signature(fx),
+        invalid_wots_c_constant_sum(fx),
         invalid_fxmss_node_index(fx),
       ]
 
