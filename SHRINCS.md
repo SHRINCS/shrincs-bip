@@ -375,6 +375,21 @@ High-frequency off-chain use-cases can be handled adequately by the stateless co
 The additional size of stateless signatures only becomes a problem in rare non-cooperative edge cases where force-closures are needed.
 
 
+### Why is the FXMSS index limited to <!-- CONST START FXMSS_INDEX_BITS -->32<!-- CONST END FXMSS_INDEX_BITS --> bits?
+
+The FXMSS `leaf_index` is decoded from the signature as a <!-- CONST START FXMSS_INDEX_BITS -->32<!-- CONST END FXMSS_INDEX_BITS -->-bit integer.
+It's maximum valid encoded value in the signature is at depth <!-- CONST START FXMSS_INDEX_BITS -->32<!-- CONST END FXMSS_INDEX_BITS -->, where the highest index is `2**FXMSS_INDEX_BITS - 1`.
+Higher index values cannot be encoded.
+
+Yet, in the FXMSS `ADRS` encoding, we encode the leaf index field with 8 bytes big-endian, so some leading bits are always zero.
+One may wonder: Why not support full 64-bit FXMSS leaf indexing?
+
+This is due to a gap in the SHRINCS security proof that applies to FXMSS trees that contain a very large number of WOTS+C leaves.
+To close this gap, we must restrict the size of FXMSS trees.
+With a maximum leaf index size of <!-- CONST START FXMSS_INDEX_BITS -->32<!-- CONST END FXMSS_INDEX_BITS --> bits, signers can create at most \~2<sup><!-- CONST START FXMSS_MAX_LEAVES_LOG -->38.81<!-- CONST END FXMSS_MAX_LEAVES_LOG --></sup> WOTS+C leaves with a special shape that maximizes indexable leaf surface in the tree.
+This fixes the security bound for general FXMSS.
+
+
 ### What about hardware wallets?
 
 Low-power signers, especially early-generation hardware wallets, typically lack the fast and highly-parallel computing hardware needed for efficient key-generation and signing in a hash-based signature scheme.[^ledger-bench][^trezor-bench]

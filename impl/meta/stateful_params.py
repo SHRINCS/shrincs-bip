@@ -1,7 +1,9 @@
 from math import log2
 from dataclasses import dataclass
 
-from ..shrincs import ceildiv, FXMSS_INDEX_BITS, SHRINCS_SECURITY_BITS
+from ..shrincs import (
+  ceildiv, FXMSS_INDEX_BITS, FXMSS_HEIGHT, SHRINCS_SECURITY_BITS
+)
 from .common import num_messages_sum, sha256_compressions
 
 
@@ -15,6 +17,20 @@ class StatefulParameterSet:
   def chain_count(self) -> int:
     """Number of WOTS+C chains (WOTS_C_CHAIN_COUNT)."""
     return ceildiv(SHRINCS_SECURITY_BITS, self.log_w)
+
+  def fxmss_max_leaves(self) -> int:
+    """
+    The largest number of WOTS+C leaves an FXMSS shape can hold, with node
+    indexes limited to `FXMSS_INDEX_BITS` bits.
+
+    A node at index `i` cannot be expanded into children once `2*i + 1` falls
+    outside the indexable window, i.e. for `i >= 2**(FXMSS_INDEX_BITS - 1)`.
+    So the filling shape is the one that walks the leftmost path down to the
+    deepest layer, filling every right subtree it passes with as many leaves
+    as that subtree's own index window allows. The right subtree at depth `u`
+    holds `2**min(u, FXMSS_INDEX_BITS - 1)` leaves.
+    """
+    return 1 + sum(2**min(u, FXMSS_INDEX_BITS - 1) for u in range(FXMSS_HEIGHT))
 
   def trail_bits(self) -> int:
     """
