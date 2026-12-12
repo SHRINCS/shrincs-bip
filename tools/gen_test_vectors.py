@@ -4,6 +4,7 @@ from binascii import hexlify, unhexlify
 import csv
 import os
 from os import path
+from unittest.mock import patch
 
 def write_file_fingerprint(fpath: str):
   """
@@ -200,10 +201,46 @@ def generate_signatures_valid_test_vectors() -> None:
     w.writerows(rows)
   write_file_fingerprint(vec_path)
 
+def grind_to_second_valid_counter(
+  pk_seed: bytes,
+  message_digest: bytes,
+  node_height: int,
+  node_index: int,
+) -> shrincs.Result[tuple[int, list[int]], shrincs.WotsCGrindExhausted]:
+  found_first = False
+  for counter in range(2**16):
+    indexes = shrincs.wots_c_map_digest(pk_seed, message_digest, node_height, node_index, counter)
+    if indexes is not None:
+      if found_first:
+        return counter, indexes
+      found_first = True
+  return shrincs.Err(shrincs.WotsCGrindExhausted())
+
+def generate_signatures_verify_only_test_vectors() -> None:
+  """Generate valid signatures that the specified signer does not produce."""
+  inp = SIGNATURES_VALID_TEST_VEC_INPUTS[0]
+  with patch.object(shrincs, 'wots_c_grind_to_constant_sum', grind_to_second_valid_counter):
+    signature = shrincs.shrincs_sign(inp.message, inp.ctx, inp.seckey, inp.state_ctr, inp.opt_rand)
+  if isinstance(signature, shrincs.Err) or signature[0] == shrincs.FXMSS_HEIGHT:
+    raise ValueError('failed to generate the non-minimal WOTS+C stateful signature')
+
+  pubkey = shrincs.shrincs_pubkey_from_seckey(inp.seckey)
+  if not shrincs.shrincs_verify(inp.message, signature, inp.ctx, pubkey):
+    raise ValueError('verification failed for the non-minimal WOTS+C signature')
+
+  vec_path = path.join('vectors', 'signatures_verify_only.csv')
+  with open(vec_path, 'w', encoding='utf-8', newline='') as fh:
+    w = csv.writer(fh)
+    w.writerow(['comment', 'pubkey', 'message', 'ctx', 'signature'])
+    w.writerow(['Second valid WOTS+C grinding counter (stateful)', pubkey.hex(),
+                inp.message.hex(), inp.ctx.hex(), signature.hex()])
+  write_file_fingerprint(vec_path)
+
 def generate_test_vectors():
   os.makedirs('vectors', exist_ok=True)
   generate_keygen_vectors()
   generate_signatures_valid_test_vectors()
+  generate_signatures_verify_only_test_vectors()
 
 if __name__ == "__main__":
   generate_test_vectors()
