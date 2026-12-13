@@ -240,6 +240,8 @@ def generate_signatures_valid_test_vectors() -> None:
     )
     if isinstance(signature, shrincs.Err):
       raise ValueError(f'signing failed for signature vector {fixture_number}: {signature.error!r}')
+    elif (signature[0] == shrincs.FXMSS_HEIGHT) != (inp.state_ctr is None):
+      raise ValueError(f'signature vector {fixture_number} used unexpected signing component')
 
     pubkey = shrincs.shrincs_pubkey_from_seckey(inp.seckey)
     if not shrincs.shrincs_verify(inp.message, signature, inp.ctx, pubkey):
@@ -291,6 +293,7 @@ class Fixture:
       raise ValueError(f'verification failed for base fixture (state_ctr={self.inp.state_ctr!r})')
     self.sig = sig
     self.path = 'stateful' if self.inp.state_ctr is not None else 'stateless'
+    assert (sig[0] == shrincs.FXMSS_HEIGHT) == (self.path == 'stateless')
 
   def mutation(self, comment: str, **changes) -> InvalidSignatureVector:
     return InvalidSignatureVector(
