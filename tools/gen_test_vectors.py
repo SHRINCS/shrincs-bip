@@ -1,5 +1,3 @@
-#!/usr/bin/env python3
-
 from typing import Optional
 from impl import shrincs
 from binascii import hexlify, unhexlify
@@ -47,8 +45,8 @@ def generate_keygen_vectors() -> None:
     row = [derived[:48], structure, seckey, pubkey]
     rows.append([hexlify(x).decode() for x in row])
 
-  vec_path = path.join('test_vectors', 'keygen.csv')
-  with open(vec_path, 'w', newline='') as fh:
+  vec_path = path.join('vectors', 'keygen.csv')
+  with open(vec_path, 'w', encoding='utf-8', newline='') as fh:
     w = csv.writer(fh)
     w.writerow(['seed', 'structure', 'seckey', 'pubkey'])
     w.writerows(rows)
@@ -134,6 +132,38 @@ SIGNATURES_VALID_TEST_VEC_INPUTS = [
     state_ctr=None,
     opt_rand=None
   ),
+
+  # UXMSS depth 255, 65th leaf: index 1 at depth 65, exceeding FXMSS_INDEX_BITS.
+  SignVectorInput(
+    message=b"hello",
+    ctx=b"",
+    seckey=unhexlify(
+      b"da5224d25101b32ec768fe5d206ec439" +
+      b"c1fd6eedad5b4f07ead77a8a36b1158b" +
+      b"18c9d2e2458f0582e6c6b00c8730d32e" +
+      b"4f1e1570c8dba6513f40863fb1182bd0" +
+      b"00ff" +
+      b"3f9abe47a311611b9c19528571e21f23"
+    ),
+    state_ctr=64,
+    opt_rand=None
+  ),
+
+  # UXMSS depth 255, 255th leaf: index 1 at depth 255
+  SignVectorInput(
+    message=b"hello",
+    ctx=b"",
+    seckey=unhexlify(
+      b"da5224d25101b32ec768fe5d206ec439" +
+      b"c1fd6eedad5b4f07ead77a8a36b1158b" +
+      b"18c9d2e2458f0582e6c6b00c8730d32e" +
+      b"4f1e1570c8dba6513f40863fb1182bd0" +
+      b"00ff" +
+      b"3f9abe47a311611b9c19528571e21f23"
+    ),
+    state_ctr=254,
+    opt_rand=None
+  ),
 ]
 
 def generate_signatures_valid_test_vectors() -> None:
@@ -163,18 +193,15 @@ def generate_signatures_valid_test_vectors() -> None:
       hexlify(signature).decode(),
     ])
 
-  vec_path = path.join('test_vectors', 'signatures_valid.csv')
-  with open(vec_path, 'w', newline='') as fh:
+  vec_path = path.join('vectors', 'signatures_valid.csv')
+  with open(vec_path, 'w', encoding='utf-8', newline='') as fh:
     w = csv.writer(fh)
     w.writerow(['seckey', 'pubkey', 'message', 'ctx', 'opt_rand', 'state_ctr', 'signature'])
     w.writerows(rows)
   write_file_fingerprint(vec_path)
 
 def generate_test_vectors():
-  try:
-    os.mkdir('test_vectors')
-  except:
-    pass
+  os.makedirs('vectors', exist_ok=True)
   generate_keygen_vectors()
   generate_signatures_valid_test_vectors()
 

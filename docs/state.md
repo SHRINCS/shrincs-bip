@@ -10,7 +10,7 @@ Many of the principles and techniques we use here extend to other use-cases wher
 As a reminder, SHRINCS has a stateful signing component which uses FXMSS.
 Each SHRINCS key must track an accompanying *state counter* that is the number of signatures previously issued by that key.
 The counter or a record of exhaustion is stored in a persistent, durable, rollback-resistant and tamper-proof storage medium.
-The cryptographic interface of SHRINCS signer detailed in [the reference implementation](./impl/shrincs.py) does not provide any concrete state storage or management solution.
+The cryptographic interface of SHRINCS signer detailed in [the reference implementation](../impl/shrincs.py) does not provide any concrete state storage or management solution.
 This complexity is instead offloaded to the caller, which in the case of Bitcoin, would be wallet and SDK developers.
 
 The consequences of state misuse are severe: Sign two different messages with the same key and state counter, and an adversary who observed both signatures gains the ability to forge.
@@ -44,7 +44,7 @@ On the other hand, if the state update is committed before the secret key is use
 Of course, fault injection attacks on the state storage medium must still be mitigated.
 The signer must never create a signature until it is confident the state storage cannot be rolled back.
 
-If using multiple storage media (see [Redundancy](#redundancy)) then the wallet must commit the state update to all available storage media before creating the signature.
+If using multiple storage media (see [Redundancy](#redundancy)) then the wallet must commit the state update to all configured storage media before creating the signature.
 
 ### Offloading
 
@@ -84,7 +84,7 @@ The proof contains the right sibling counter `1` and the left subtree hash `y = 
         5   1
 ```
 
-Using the counter and its proof, the hardware wallet can increment the state counter from `5` to `6` and recompute the root.
+Using the counter and its proof, the hardware wallet can increment the state counter from `5` to `6` and recompute the root. The device does not need the full set of state counters.
 
 ```
       o
@@ -103,9 +103,10 @@ Naively it requires $\log_2(n)$ space as well, but that can be improved via stre
 
 From the device's POV:
 
-- Given the leaf values `5` and `1`, compute the old and updated right subtree hashes `x = H(5, 1)` and `x' = H(6, 1)`.
-- Using the left subtree hash `y` supplied by the host, compute the old and updated roots `H(y, x)` and `H(y, x')`.
-- Check that the old root `H(y, x)` matches the commitment stored on the device. If it matches, store `H(y, x')` as the new commitment before signing with state counter `5`.
+- Given the leaf values `5` and `1`, compute `x = H(5, 1)` and `x' = H(6, 1)`.
+- When the next sibling arrives (here, the left subtree hash `y = H(1, 3)`), update `x = H(y, x)` and `x' = H(y, x')`.
+  - Repeat for each remaining level, placing the sibling on the correct side of each hash input. Only `x` and `x'` need to be kept between levels.
+- Check that `x` matches the stored commitment. If it does, store `x'` as the new commitment before signing with state counter `5`.
 
 This approach requires more round trips between the host and device, but needs very little working memory.
 </details>
@@ -169,7 +170,7 @@ When replicating state to storage media outside the signer's direct control (e.g
   This would admit a denial of service attack where the attacker can force the signer to use the larger and more expensive stateless component, or in the case of UXMSS, force the signer to create a larger-than-expected stateful signature.
 - Adversaries with read control over the media can see your current state counters, leaking information about the signer's internal operations.
 
-To mitigate these risks, the signer should use an authenticated encryption scheme[^authenc] to encrypt and authenticate the state uploaded to such a medium.
+To mitigate these risks, the signer should use an authenticated encryption scheme[^authenc] to hide, sign, and authenticate the state uploaded to such a medium.
 
 
 With a fully authenticated $n$-redundancy state storage setup, as long as at least one storage medium remains secure, even an adversary who can control $n-1$ state storage media cannot cause a SHRINCS signer to use the wrong state - neither too high nor too low.
@@ -179,9 +180,10 @@ When there is no authenticated record of exhaustion, the signer uses the highest
 
 **The easiest way for a wallet to avoid state reuse is to avoid address reuse.**
 
-If a consumer wallet only receives one UTXO per address and uses a unique SHRINCS key per address, then state reuse is only possible in rare edgecases when double-signing the same transaction, or RBFing an unconfirmed transaction.
-Once that UTXO is spent and confirmed, if no other UTXOs are ever received, the wallet has no more reason to use the stateful path on that key.
-Even if state is reused (e.g. by tricking the wallet to sign a different invalid transaction spending the same UTXO), this will have no meaningful economic consequence to the user.
+If a consumer wallet only receives one UTXO per address and uses a unique SHRINCS key per address, then state reuse is only possible when double-signing the same transaction, or replacing an unconfirmed transaction using RBF.
+Once that UTXO is spent and confirmed, if no other UTXOs are ever received on that address, the wallet may never need to use that SHRINCS key pair again.
+This lowers the risk of state reuse happening in the first place, because the number of times a wallet ever signs with a given key pair remains low.
+If state is reused for a key pair which holds and receives no UTXOs, this likely has no meaningful economic consequence to the user.
 
 This also has a benefit for wallet performance. If a wallet can safely assume an address will only be used a few times, the program can get away with much shallower FXMSS trees, and can store much smaller state counters too.
 For example, if a wallet imposes an artificial limit of 4 stateful signatures per keypair, it only needs to generate 4 WOTS+C leaves per key, and only needs to store 2 bits of state per key.
@@ -197,4 +199,4 @@ More elegant compression algorithms can be optimized specifically to compress UX
 
 ## Footnotes
 
-[^authenc]: If confidentiality is unnecessary, a message authentication code such as HMAC suffices to authenticate the state.
+[^authenc]: If hiding is not a required property, a symmetric signature (e.g. HMAC) suffices to authenticate the state.

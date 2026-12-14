@@ -1,0 +1,1 @@
+==This BIP has been moved to https://github.com/pqc-workgroup/CHECKSIGMUX==

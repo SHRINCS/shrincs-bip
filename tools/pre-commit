@@ -1,0 +1,18 @@
+#!/bin/bash
+
+set -e
+
+# Check the same files Git will commit, including when it supplies a temporary index.
+staged_dir=$(mktemp -d)
+trap 'rm -rf -- "$staged_dir"' EXIT
+# Keep the index's line endings when the user's normal checkout uses CRLF.
+git -c core.autocrlf=input checkout-index --all --ignore-skip-worktree-bits --prefix="$staged_dir/"
+
+(
+  cd "$staged_dir"
+  python3 -m tools.pydoc_insert --dry-run
+  if ! diff -u SHRINCS.md SHRINCS.new.md; then
+    echo "Staged SHRINCS.md is out of date. Run make template and stage SHRINCS.md." >&2
+    exit 1
+  fi
+)

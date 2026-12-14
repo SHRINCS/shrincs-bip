@@ -1,5 +1,3 @@
-#!/usr/bin/env python3
-
 import re
 import ast
 import inspect
@@ -12,9 +10,9 @@ docstrings and exact python code for reference functions and constants
 into SHRINCS.md. We parse markdown comments as doc/const insert directives.
 """
 
-from impl import shrincs, meta
+from impl import meta
 
-with open('impl/shrincs.py') as fh:
+with open('impl/shrincs.py', encoding='utf-8') as fh:
   shrincs_source = fh.read()
 
 shrincs_source_lines = shrincs_source.splitlines(keepends = True)
@@ -68,6 +66,11 @@ def address_types_code() -> str:
   return ''.join(shrincs_source_lines[starts_at:ends_at])
 
 
+#  Functions which only wrap a call into the Python library. The specification
+#  defines them by reference, so their body is not shown.
+library_wrappers = ['sha256']
+
+
 class SpecFunction:
   """
   Data structure to document a SHRINCS specification function.
@@ -92,11 +95,13 @@ class SpecFunction:
       ends_at += 1
 
     signature = shrincs_code_lines[starts_at : body_start.lineno - 1]
-    self.codestring = '\n'.join(signature + shrincs_code_lines[body_from : ends_at])
+    if name in library_wrappers:
+      self.codestring = '\n'.join(signature).removesuffix(':')
+    else:
+      self.codestring = '\n'.join(signature + shrincs_code_lines[body_from : ends_at])
 
 
 regex_doc_start = r"^<!-- DOC START (\w+) -->\W*$"
-regex_doc_end = r"^<!-- DOC END (\w+) -->\W*$"
 regex_const = r"<!-- CONST START (\w+) -->\S*<!-- CONST END (\w+) -->"
 address_types_start = '<!-- ADDRESS TYPES START -->\n'
 address_types_end = '<!-- ADDRESS TYPES END -->\n'
@@ -107,11 +112,11 @@ if __name__ == "__main__":
                      help="Produce the templated specification file in SHRINCS.new.md but do not overwrite SHRINCS.md.")
   args = parser.parse_args()
 
-  with open('SHRINCS.md') as fh:
+  with open('SHRINCS.md', encoding='utf-8') as fh:
     markdown_lines = [line for line in fh]
 
   # with sys.stdout as out:
-  with open('SHRINCS.new.md', 'w') as out:
+  with open('SHRINCS.new.md', 'w', encoding='utf-8', newline='\n') as out:
     i = 0
     while i < len(markdown_lines):
       doc_start_match = re.match(regex_doc_start, markdown_lines[i])
@@ -148,7 +153,6 @@ if __name__ == "__main__":
             raise RuntimeError("failed to find closing <!-- DOC END %s --> comment" % definition_name)
 
       elif const_start_match:
-        replacements = []
         line = markdown_lines[i]
         for match in re.finditer(regex_const, markdown_lines[i]):
           matched_string = match.group(0)

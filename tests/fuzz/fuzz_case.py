@@ -35,9 +35,13 @@ def derive_seed(base: int, label: str) -> int:
 def rand_bytes(rng: random.Random, length: int) -> bytes:
   return bytes(rng.getrandbits(8) for _ in range(length))
 
-def flip_byte(data: bytes, index: int) -> bytes:
+def flip_bit(data: bytes, index: int) -> bytes:
+  """
+  Return a copy of `data` with the bit at index `index` flipped, counting bits
+  from the most significant bit of the first byte.
+  """
   mutated = bytearray(data)
-  mutated[index] ^= 0x1 << (index % 8)
+  mutated[index // 8] ^= 0x80 >> (index % 8)
   return bytes(mutated)
 
 def fuzz(cases: int) -> Callable:
