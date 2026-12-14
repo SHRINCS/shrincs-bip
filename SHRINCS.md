@@ -3387,7 +3387,7 @@ This system implicitly depends for security on the BUFF property known as _messa
 Without MBS, a malicious signer can equivocate by providing a signature which verifies under _both_ messages `"A"` and `"B"`, because a signature valid on message `"A"` **is not necessarily invalid on message `"B"`**, or on any other message, for that matter.
 
 SHRINCS lacks MBS security.
-A SHRINCS signer, with only \~2<sup>70</sup> SHA256 compressions, can find a collision between two message digests which map to the same WOTS index set, and thus produce signatures which verify over the same message.
+A SHRINCS signer, with only \~2<sup>70</sup> SHA256 compressions, can find a collision between two message digests which map to the same WOTS index set, and thus produce a single signature which verifies over both messages.
 
 This class of attack requires the _signer_ to be malicious, as the signer has ultimate control of the message digest to sign.
 External attackers cannot control the message digest an honest SHRINCS signer signs, and so cannot reliably cause such collisions.
