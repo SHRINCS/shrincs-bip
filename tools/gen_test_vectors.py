@@ -225,6 +225,56 @@ SIGNATURES_VALID_TEST_VEC_INPUTS = [
     state_ctr=254,
     opt_rand=None
   ),
+
+  # UXMSS depth 8, first leaf, non-empty context
+  SignVectorInput(
+    message=b"hello",
+    ctx=b"bitcoin",
+    seckey=unhexlify(
+      b"3edbbe89d5b82d9d2f89bdcdf480aab8" +
+      b"a8de3d78576b7c58e652e26211ab0fbd" +
+      b"2080979af8391a86a5ddcd3b9701474b" +
+      b"0f1c1fdeba71a47d117eb9d6331af294" +
+      b"0008" +
+      b"98115f44cc415dd6729a5c628b9ba208"
+    ),
+    state_ctr=0,
+    opt_rand=None
+  ),
+
+  # Stateless, non-deterministic signing with caller-provided randomness
+  SignVectorInput(
+    message=b"hello",
+    ctx=b"",
+    seckey=unhexlify(
+      b"e4daa18d4d3d8f7cfe6104fe5aabb269" +
+      b"3ac6fb705fa74d891ea82c91363aa8a6" +
+      b"84c511b51848a5d57d3114a2aa8c84b6" +
+      b"ef6fb9bb2f0fdbb52d01a406deed9c2a" +
+      b"0008" +
+      b"760f261e1f8153883e04df63f7e5e0b8"
+    ),
+    state_ctr=None,
+    opt_rand=unhexlify(b"dbb99b54a5145b965c91d4ef4f9dd411")
+  ),
+
+  # Stateless, non-deterministic signing with caller-provided randomness and
+  # a long message.
+  SignVectorInput(
+    message=b"hello this is a very long message and i hope it does not interfere"
+            b"with the way message hashing works in SHRINCS or anything",
+    ctx=b"",
+    seckey=unhexlify(
+      b"e4daa18d4d3d8f7cfe6104fe5aabb269" +
+      b"3ac6fb705fa74d891ea82c91363aa8a6" +
+      b"84c511b51848a5d57d3114a2aa8c84b6" +
+      b"ef6fb9bb2f0fdbb52d01a406deed9c2a" +
+      b"0008" +
+      b"760f261e1f8153883e04df63f7e5e0b8"
+    ),
+    state_ctr=None,
+    opt_rand=unhexlify(b"dbb99b54a5145b965c91d4ef4f9dd411")
+  ),
 ]
 
 
