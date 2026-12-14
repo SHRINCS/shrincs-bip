@@ -1162,7 +1162,7 @@ Unlike `PRF_msg_sl`, `PRF_msg_sf` takes no additional randomness, so stateful si
 Repeating a stateful signing call with the same secret key, state counter, message, and context returns an identical signature.
 This holds only if the secret key, including its cached `sl_root` and `sf_root`, is unchanged between the calls and both computations are free of faults.
 
-The leaf position is encoded as one byte of height followed by eight bytes of index, matching the prefix of a [stateful address](#stateful-adrs-format).
+The leaf position is encoded as one byte of height followed by eight bytes of index, matching the prefix of a [stateful address](#stateful-adrs-format).[^fxmss_index_32]
 
 
 #### Message Digest Functions
@@ -1235,7 +1235,7 @@ def H_msg_sf(
 ```
 <!-- DOC END H_msg_sf -->
 
-The leaf position is encoded as one byte of height followed by eight bytes of index, matching the prefix of a [stateful address](#stateful-adrs-format).
+The leaf position is encoded as one byte of height followed by eight bytes of index, matching the prefix of a [stateful address](#stateful-adrs-format).[^fxmss_index_32]
 
 Unlike `H_msg_sl`, `H_msg_sf` is specific to the stateful component and therefore need not match the definition of `H_msg` in FIPS-205[^slhdsa].
 This accounts for two intentional differences from `H_msg_sl`:
@@ -3489,3 +3489,4 @@ This document is licensed under either the CC0-1.0 or MIT license, at your optio
 [^grafting]: "Grafting Trees: a Fault Attack against the SPHINCS framework", https://eprint.iacr.org/2018/102
 [^sphincs-faults]: "Practical Fault Injection Attacks on SPHINCS", https://eprint.iacr.org/2018/674
 [^buff]: "BUFFing signature schemes beyond unforgeability and the case of post-quantum signatures", https://eprint.iacr.org/2020/1525
+[^fxmss_index_32]: The FXMSS leaf index is a 32-bit unsigned integer, but is encoded as 8 bytes (big-endian) so that when concatenated with the leading leaf height byte, it matches the leading 9 bytes of the encoded ADRS that is supplied to the other hash functions.
