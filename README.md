@@ -31,5 +31,5 @@ cp tools/pre-commit .git/hooks
 
 ## BIP draft
 
-`make bip-shrincs` regenerates the specification, then writes `bips/bip-XXXX.md` and its auxiliary files under `bips/bip-XXXX/`.
+`make bip-shrincs` regenerates the specification, then writes `bips/bip-0363.md` and its auxiliary files under `bips/bip-0363/`.
 To propose the draft, copy the contents of `bips/` into the root of a checkout of the BIPS repository and open a pull request.

@@ -34,10 +34,10 @@ clean:
 
 bip-shrincs: template
 	rm -rf bips
-	mkdir -p bips/bip-XXXX
-	cp SHRINCS.md bips/bip-XXXX.md
-	cp -r impl docs img bips/bip-XXXX
-	rm -r bips/bip-XXXX/impl/meta
-	rm bips/bip-XXXX/impl/__init__.py
-	find bips/bip-XXXX -type d -name __pycache__ -prune -exec rm -rf {} +
+	mkdir -p bips/bip-0363
+	cp SHRINCS.md bips/bip-0363.md
+	cp -r impl docs img bips/bip-0363
+	rm -r bips/bip-0363/impl/meta
+	rm bips/bip-0363/impl/__init__.py
+	find bips/bip-0363 -type d -name __pycache__ -prune -exec rm -rf {} +
 	$(PYTHON) -m tools.rewrite_bip_links
