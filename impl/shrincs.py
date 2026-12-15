@@ -1519,7 +1519,7 @@ def fors_pubkey_from_sig(
     - `tree_address`: a 64-bit unsigned integer, the index of the XMSS tree in its layer.
     - `keypair_index`: a 32-bit unsigned integer, the index of the FORS keypair.
   - Output:
-    - a 16-byte hash of the FORS public key.
+    - the 16-byte FORS public key, passed directly to the hypertree.
 
   This function is only used in the stateless path, and by both the signer and the verifier.
 
