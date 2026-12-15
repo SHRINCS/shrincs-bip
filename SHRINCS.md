@@ -1,5 +1,5 @@
 ```
-  BIP: ?
+  BIP: 363
   Title: SHRINCS: A Compact Hash-Based Signature Scheme
   Authors: conduition <conduition@proton.me>
            Ethan Heilman <ethan.r.heilman@gmail.com>
@@ -9,7 +9,7 @@
            remix7531 <remix7531@mailbox.org>
   Status: Draft
   Type: Specification
-  Assigned: ?
+  Assigned: 2026-12-15
   License: CC0-1.0 OR MIT
   Discussion: 2026-08-26: https://groups.google.com/g/bitcoindev/c/HbVboXIFiG8
   Version: 0.2.0
