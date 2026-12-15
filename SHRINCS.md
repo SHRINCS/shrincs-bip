@@ -2091,9 +2091,11 @@ def xmss_pubkey_from_sig(
 ### Hypertree Signing
 
 The SHRINCS stateless path utilizes the design strategy of a _hypertree,_ first introduced by the original SPHINCS paper[^sphincs].
-A hypertree is a tree of XMSS trees arranged into _layers_.
+A hypertree is a tree of XMSS trees arranged in _layers_.
 Each XMSS tree has `2**SPHX_XMSS_HEIGHT` WOTS-TW leaves.
-At layer 0, each leaf signs a FORS public key. At every higher layer, each leaf signs the root of a child XMSS tree one layer below.
+At layer 0, the selected leaf signs the FORS public key.
+At each higher layer, the selected leaf signs the root of the XMSS tree one layer below.
+The verifier reconstructs each root in turn, using it as the message for the next layer, until it can compare the final root with the stateless public root.
 
 Because each XMSS tree is generated deterministically from a seed, the signer does not need to worry about OTS key reuse when certifying child XMSS trees, and so she can avoid caching every XMSS tree in the hypertree.
 The signer can _just-in-time_ generate the XMSS trees that will be used for a specific signature, and thereafter those trees can be discarded from memory.
