@@ -92,8 +92,16 @@ Public key and signature sizes are summarized below:
 The stateless component of SHRINCS uses the SLH-DSA algorithms defined in NIST FIPS-205 with a parameter set that is not among those standardized in FIPS-205 (see [Parameters](#parameters)).
 The hash functions are instantiated with SHA-256, as in the FIPS-205 parameter sets of the SHA2 family at security category 1.
 
-The algorithms specified below, `slh_dsa_sign` and `slh_dsa_verify`, match the FIPS-205 algorithms `slh_sign` (Algorithm 22) and `slh_verify` (Algorithm 24), except that in this document `slh_dsa_sign` receives optional additional randomness from its caller rather than generating it internally as in FIPS-205 (Algorithm 22).
-An SLH-DSA implementation that supports custom parameter sets can therefore be used for the stateless component of SHRINCS, with a thin wrapper to produce SHRINCS signatures.
+The algorithms `slh_dsa_sign` and `slh_dsa_verify` correspond to the pure SLH-DSA interfaces `slh_sign` and `slh_verify` (FIPS-205 Algorithms 22 and 24).
+In SHRINCS, `shrincs_sign` and `shrincs_verify` check the 255-byte context limit before calling these algorithms.
+The caller of `slh_dsa_sign` supplies any additional randomness that Algorithm 22 would generate internally.
+
+To use a pure SLH-DSA implementation that supports the SHRINCS parameter set, pass `sf_root + message` as the message, where `sf_root` is the stateful root, and pass `ctx` separately.
+The pure interface prepends `to_bytes(0, 1) + to_bytes(len(ctx), 1) + ctx` to the message.
+For an empty context, this prefix is two zero bytes.
+
+A stateless SHRINCS signature consists of the indicator byte `0xff` followed by the SLH-DSA signature.
+After checking the indicator, pass `signature[1:]` as the signature argument to `slh_verify`.
 
 This document respecifies these algorithms in full, rather than referring to FIPS-205, in order to present both components of SHRINCS in one consistent notation.
 The exact correspondence between parameters common between this document and FIPS-205 is given in [the section on stateless parameters](#stateless-parameters).
@@ -2829,6 +2837,8 @@ def slh_dsa_digest_message(
 ) -> tuple[Bytes[FORS_DIGEST_SIZE], UInt64, UInt32]:
   digest = H_msg_sl(R, pk_seed, sl_root, message)
 
+  # Each field starts on a byte boundary. FORS reads the leading bits of its
+  # field, while the two indexes use the low bits of their respective fields.
   fors_digest = digest[:FORS_DIGEST_SIZE]
 
   tree_index_digest = digest[FORS_DIGEST_SIZE : FORS_DIGEST_SIZE + SPHX_DIGEST_TREE_INDEX_SIZE]

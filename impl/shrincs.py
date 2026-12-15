@@ -1577,6 +1577,8 @@ def slh_dsa_digest_message(
   """
   digest = H_msg_sl(R, pk_seed, sl_root, message)
 
+  # Each field starts on a byte boundary. FORS reads the leading bits of its
+  # field, while the two indexes use the low bits of their respective fields.
   fors_digest = digest[:FORS_DIGEST_SIZE]
 
   tree_index_digest = digest[FORS_DIGEST_SIZE : FORS_DIGEST_SIZE + SPHX_DIGEST_TREE_INDEX_SIZE]
