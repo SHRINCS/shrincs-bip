@@ -769,12 +769,13 @@ class Address:
     """
     Serializes the common prefix, address type, and three payload words to 22 bytes.
     """
-    return (to_bytes(self.height, 1)
-            + to_bytes(self.index, 8)
-            + to_bytes(address_type, 1)
-            + to_bytes(word1, 4)
-            + to_bytes(word2, 4)
-            + to_bytes(word3, 4))
+    assert 0 <= self.height < 2**8
+    assert 0 <= self.index < 2**64
+    assert 0 <= address_type < 2**8
+    assert 0 <= word1 < 2**32
+    assert 0 <= word2 < 2**32
+    assert 0 <= word3 < 2**32
+    return struct.pack(">BQBIII", self.height, self.index, address_type, word1, word2, word3)
 
 @dataclass(frozen=True)
 class WotsTwHash(Address):
