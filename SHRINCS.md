@@ -3038,7 +3038,7 @@ Implementors are advised to avoid dangerous state management practices which lea
 - If incrementing the last usable counter would exceed that range, signers MUST record exhaustion in persistent storage _before_ signing with that counter. Subsequent calls MUST pass `None` to use the stateless path.
 
 Implementations MUST ensure that a state counter is not modified, accidentally or maliciously, other than by the updates specified in this section.
-Signers MUST store state counters only in durable, persistent, rollback-resistant storage.
+Signers MUST store state counters only in durable, persistent, rollback-resistant storage, except where secondary media are used for redundancy purposes.
 If incrementing and persisting the state counter fails for any reason, the signer MUST abort signing or switch to the stateless path.
 
 If correct state is not available for any reason, such as when restoring from a static backup, then a SHRINCS implementation MUST refuse to sign with the stateful path, and utilize only the stateless signing path.
