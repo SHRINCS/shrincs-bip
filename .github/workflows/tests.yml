@@ -16,3 +16,19 @@ jobs:
     steps:
       - uses: actions/checkout@v4
       - run: python3 -m unittest discover -s tests -t . -v
+
+  generated-spec:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - name: Check that the generated spec is current
+        run: |
+          python3 -m tools.pydoc_insert --dry-run
+          diff -u SHRINCS.md SHRINCS.new.md
+      - name: Build the BIP 363 export
+        run: |
+          make bip-shrincs
+          test -s bips/bip-0363.md
+          test -s bips/bip-0363/impl/shrincs.py
