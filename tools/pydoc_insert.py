@@ -102,9 +102,9 @@ class SpecFunction:
 
 
 regex_doc_start = r"^<!-- DOC START (\w+) -->\W*$"
-regex_const = r"<!-- CONST START (\w+) -->\S*<!-- CONST END (\w+) -->"
-address_types_start = '<!-- ADDRESS TYPES START -->\n'
-address_types_end = '<!-- ADDRESS TYPES END -->\n'
+regex_const = r"<!-- CONST START (\w+) -->.*?<!-- CONST END (\w+) -->"
+address_types_start = '<!-- ADDRESS TYPES START -->'
+address_types_end = '<!-- ADDRESS TYPES END -->'
 
 if __name__ == "__main__":
   parser = ArgumentParser(description="SHRINCS.md templating script.")
@@ -121,13 +121,13 @@ if __name__ == "__main__":
     while i < len(markdown_lines):
       doc_start_match = re.match(regex_doc_start, markdown_lines[i])
       const_start_match = re.search(regex_const, markdown_lines[i])
-      if markdown_lines[i] == address_types_start:
+      if markdown_lines[i].rstrip() == address_types_start:
         out.write(markdown_lines[i])
         out.write('```py\n')
         out.write(address_types_code())
         out.write('```\n')
 
-        while markdown_lines[i] != address_types_end:
+        while markdown_lines[i].rstrip() != address_types_end:
           i += 1
           if i >= len(markdown_lines):
             raise RuntimeError('failed to find closing ADDRESS TYPES comment')
@@ -145,7 +145,7 @@ if __name__ == "__main__":
         out.write("```" + '\n')
 
         while True:
-          if re.match(r"^<!-- DOC END %s -->$" % definition_name, markdown_lines[i]):
+          if markdown_lines[i].rstrip() == f"<!-- DOC END {definition_name} -->":
             out.write(markdown_lines[i])
             break
           i += 1
