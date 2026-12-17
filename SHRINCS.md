@@ -1248,7 +1248,7 @@ This accounts for two intentional differences from `H_msg_sl`:
 
 #### Implementation Notes
 
-- `T_sf`, `T_sl`, `T_k`, `F`, and `H` share the same SHA-256 construction. Each specifies the allowed address types and the length of its third argument.
+- The only difference between `T_sf`, `T_sl`, `T_k`, `F`, and `H` is the byte-length of the third input parameter.
   They are defined as different hash functions for security.
 - `PRF_msg_sl` may be replaced with an XOF such as MGF1-SHA-256 or SHAKE256, from which the caller can sample multiple randomizers for the purposes of grinding to implement hypertree pruning[^pruning] more efficiently.
   For security, the XOF itself needs to provide the required security guarantees of a PRF, and the XOF should absorb the same inputs as `PRF_msg_sl`.
@@ -2093,9 +2093,9 @@ def xmss_pubkey_from_sig(
 The SHRINCS stateless path utilizes the design strategy of a _hypertree,_ first introduced by the original SPHINCS paper[^sphincs].
 A hypertree is a tree of XMSS trees arranged in _layers_.
 Each XMSS tree has `2**SPHX_XMSS_HEIGHT` WOTS-TW leaves.
-At layer 0, the selected leaf signs the FORS public key.
-At each higher layer, the selected leaf signs the root of the XMSS tree one layer below.
-The verifier reconstructs each root in turn, using it as the message for the next layer, until it can compare the final root with the stateless public root.
+At layer 0, each WOTS-TW leaf signs a 16-byte hash.
+At each higher layer, each WOTS-TW leaf signs the root of an XMSS tree one layer below.
+Every child tree is thus verifiably connected to the root tree, in a similar fashion to TLS certificate chains.
 
 Because each XMSS tree is generated deterministically from a seed, the signer does not need to worry about OTS key reuse when certifying child XMSS trees, and so she can avoid caching every XMSS tree in the hypertree.
 The signer can _just-in-time_ generate the XMSS trees that will be used for a specific signature, and thereafter those trees can be discarded from memory.
@@ -2104,6 +2104,8 @@ This diagram shows a simplified example with three layers of XMSS trees with hei
 <img src="img/hypertree.svg" alt="Example of a three-layer hypertree of XMSS trees">
 
 A hypertree signature is simply a chain of `SPHX_LAYER_COUNT` XMSS signatures, starting from the bottom-layer which signs a given 16-byte message.
+Verification reconstructs each XMSS root in turn and uses it as the message for the next layer.
+The final root is compared with the stateless public root.
 
 <img src="img/hypertree-signature.svg" alt="Example of a hypertree signature">
 
@@ -2549,7 +2551,7 @@ Here follows an informal description of the FORS FTS scheme as it is defined in 
 
 A FORS keypair consists of a _forest_ of merkle trees of a fixed size, where each leaf is a hash of a preimage derived by a PRF.
 We parameterize the number of merkle trees as `SPHX_FORS_COUNT`, and the height of each tree as `SPHX_FORS_HEIGHT`.
-The FORS public key is the 16-byte output of `T_k` applied to the concatenation of the tree roots in order of increasing tree index.
+The FORS public key is a hash of the merkle roots of the entire forest.
 
 When signing, a message and randomizer `R` are mapped via a hash to a set of `SPHX_FORS_COUNT` integer indexes, of `SPHX_FORS_HEIGHT` bits each.
 Each index identifies a specific preimage from each merkle tree which the signer must reveal, along with a merkle authentication path.
@@ -2557,7 +2559,7 @@ The verifier uses the preimages and merkle paths to recompute the roots of each 
 
 <img src="img/fors.svg" alt="Example of a toy FORS keypair">
 
-<sup>This diagram illustrates a toy FORS keypair with Merkle trees of height 2. Each of the `k` 2-bit integers selects one leaf in its tree. The `H` above the roots denotes `T_k` with a `ForsRoots` address. Within each tree, `H` combines two children using a `ForsTree` address.</sup>
+<sup>This diagram illustrates a toy FORS keypair with Merkle trees of height 2. Each of the `k` 2-bit integers from the message selects one leaf in its tree.</sup>
 
 Each signature reveals one of the preimages in each merkle tree in the forest.
 Over the course of many signatures, the signer may reuse preimages that have already been revealed in prior signatures, because some messages may map to intersecting index-sets.
@@ -2736,7 +2738,7 @@ The FORS verification function. Recovers a FORS public key from a `signature` on
   - `tree_address`: a 64-bit unsigned integer, the index of the XMSS tree in its layer.
   - `keypair_index`: a 32-bit unsigned integer, the index of the FORS keypair.
 - Output:
-  - the 16-byte FORS public key, passed directly to the hypertree.
+  - a 16-byte hash representing the FORS public key.
 
 This function is only used in the stateless path, and by both the signer and the verifier.
 
