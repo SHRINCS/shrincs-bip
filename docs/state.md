@@ -26,10 +26,18 @@ This section contains basic tips for securing wallet software against SHRINCS st
 
 ### Robust Storage
 
-If using a single-storage site, wallets MUST store state counters only on durable, rollback-resistant storage media, such as secure elements, [TPMs](https://ebrary.net/24775/computer_science/counter_index), or on dedicated signing devices.
+If using a single-storage site, wallets MUST store state counters only on durable, rollback-resistant storage media, or on dedicated signing devices.
 
-Notably, wallets MUST NOT store state only on standard filesystems, SQL databases, volatile storage (RAM), USB drives, cloud servers, IPFS, Nostr, or on the blockchain itself.
-These media are all unsuitable as primary state storage media for one reason or another.
+A robust state storage medium MUST:
+
+- Be resistant to rollback, i.e. state counters MUST NOT decrement.
+- Be write-accessible only to the SHRINCS signer.
+
+A robust state storage medium MUST NOT:
+
+- Permit concurrent state counter updates for the same SHRINCS key.
+- Encourage backup and restore of state counters.
+- Conflate the state counters of different SHRINCS keys.
 
 It is possible to combine multiple unsafe state storage media into a cohesive redundant system (see [Redundancy](#redundancy)), but having at least one robust state storage medium is safest, even if that medium only stores a commitment and not the full state itself (see [Offloading](#offloading)).
 
