@@ -326,9 +326,9 @@ Reusing a state counter value under the same key pair can enable anyone who obse
 Implementations can prevent such reuse by enforcing the invariants specified in [On Managing State](#on-managing-state).
 Implementations that cannot safely manage state can still generate valid SHRINCS key pairs and sign using the stateless component.
 If a key pair's state counter is lost, corrupted, or otherwise uncertain, an implementation MUST refuse stateful signing.
-The stateless component allows the implementation to do so while always maintaining the ability to sign with that key pair.
+The stateless component allows the implementation to do so without losing the ability to sign, provided the stateless component is enabled.
 
-Signers may provably disable the stateful component by setting `sf_root` to a transparent public constant, such as `zeros(16)`.
+See [Disabling a signing component](#disabling-a-signing-component) for the effect of omitting either signing path.
 
 ### Why does the stateful path use "flexible" XMSS?
 
@@ -2985,6 +2985,14 @@ The secret key contains copies of `sl_root` and `sf_root`, which `shrincs_sign` 
 A secret key used for signing MUST equal the output of `shrincs_keygen` for the seed `sk_seed + sk_prf + pk_seed` and the `sf_structure` it contains.
 Implementations MUST ensure that a secret key is not modified, accidentally or maliciously, between key-generation and signing.
 In particular, an implementation that imports a secret key MUST check that it equals the output of `shrincs_keygen` for that seed and `sf_structure`.
+
+##### Disabling a signing component
+
+A key-generation variant can disable the stateful component by replacing `sf_root`, or the stateless component by replacing `sl_root`, before constructing the key pair. A transparent public constant such as `zeros(16)` makes the choice visible to anyone who knows the convention. A pseudorandom replacement derived with a PRF does not explicitly advertise which component is disabled. A signer must not select the disabled component.
+
+Disabling the stateless component removes the fallback if the state counter is lost, becomes uncertain, or is exhausted.
+
+These variants are not outputs of the `shrincs_keygen` procedure specified below. This specification does not define the alternative derivation or an import procedure for such keys. The requirement to recompute and compare keys on import applies unchanged.
 
 #### Contexts
 
