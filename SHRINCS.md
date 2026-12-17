@@ -702,7 +702,7 @@ This location is called an _address_ and we encode it into a 22-byte array, ofte
 | `ADRS` Field | Size | Purpose |
 |:-:|:-:|:-:|
 | `node_height` | 1 byte | Specifies the height of a node or leaf in the FXMSS tree. The root node is at height `FXMSS_HEIGHT`. |
-| `node_index` | 8 bytes | A `FXMSS_INDEX_BITS`-bit integer, serialized with big-endian encoding into an 8-byte field.[^fxmss_index_32] Specifies the node index (from the left) within a layer of the FXMSS tree. |
+| `node_index` | 8 bytes | A  <!-- CONST START FXMSS_INDEX_BITS -->32<!-- CONST END FXMSS_INDEX_BITS -->-bit integer, serialized with big-endian encoding into an 8-byte field. Specifies the node index (from the left) within a layer of the FXMSS tree. |
 | `type` | 1 byte | A context-dependent flag which gives meaning to the remaining 12 bytes. |
 | `payload` | 12 bytes | <br> Usage depends on the `type` field. <br> <br> |
 
