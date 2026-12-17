@@ -1259,7 +1259,8 @@ This accounts for two intentional differences from `H_msg_sl`:
 - The padded `pk_seed` SHOULD be absorbed into a SHA-256 midstate which is cached and reused.
   **This doubles performance.**
 - These tweakable hash functions often handle secret inputs like `sk_seed`, so signer implementations SHOULD be free of control flows which branch and leak side-channel information based on potentially-secret data.
-  Inputs SHOULD NOT be copied in memory, and SHOULD be securely erased when computations are complete.
+  Sensitive inputs SHOULD NOT be copied around in memory.
+  If they are copied, sensitive data MUST be securely erased or overwritten when computations are complete.
 - Many of these hash functions are invoked on independent data, and so can be run in parallel.
   Platforms with access to vectorized (SIMD) instruction sets on x86[^simd_x86] or ARM[^simd_arm] CPUs MAY utilize them to parallelize SHA-256[^sha256x8] to improve performance significantly: a factor of 4 or more in some cases.
 - Implementors MAY use SHA2 hardware acceleration[^sha_ni], though this is best used to accelerate verification, not signing or keygen[^sha_ni_bench].
