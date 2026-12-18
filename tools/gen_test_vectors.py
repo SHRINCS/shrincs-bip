@@ -276,6 +276,38 @@ SIGNATURES_VALID_TEST_VEC_INPUTS = [
     state_ctr=None,
     opt_rand=unhexlify(b"dbb99b54a5145b965c91d4ef4f9dd411")
   ),
+
+  # Maximum-length context on the stateful path
+  SignVectorInput(
+    message=b"hello",
+    ctx=b"x" * 255,
+    seckey=unhexlify(
+      b"e4daa18d4d3d8f7cfe6104fe5aabb269" +
+      b"3ac6fb705fa74d891ea82c91363aa8a6" +
+      b"84c511b51848a5d57d3114a2aa8c84b6" +
+      b"ef6fb9bb2f0fdbb52d01a406deed9c2a" +
+      b"0008" +
+      b"760f261e1f8153883e04df63f7e5e0b8"
+    ),
+    state_ctr=0,
+    opt_rand=None
+  ),
+
+  # Maximum-length context on the stateless path
+  SignVectorInput(
+    message=b"hello",
+    ctx=b"x" * 255,
+    seckey=unhexlify(
+      b"e4daa18d4d3d8f7cfe6104fe5aabb269" +
+      b"3ac6fb705fa74d891ea82c91363aa8a6" +
+      b"84c511b51848a5d57d3114a2aa8c84b6" +
+      b"ef6fb9bb2f0fdbb52d01a406deed9c2a" +
+      b"0008" +
+      b"760f261e1f8153883e04df63f7e5e0b8"
+    ),
+    state_ctr=None,
+    opt_rand=None
+  ),
 ]
 
 
