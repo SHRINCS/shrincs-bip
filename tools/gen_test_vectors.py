@@ -647,41 +647,17 @@ def invalid_fxmss_node_index(fx: Fixture) -> InvalidSignatureVector:
   )
 
 
-def invalid_wots_tw_signature(fx: Fixture) -> InvalidSignatureVector:
-  assert fx.path == 'stateless'
-
-  # Sign with a WOTS-TW chain iterator that over-increments every chain by one
-  # step. Only the WOTS-TW signatures are affected: `wots_tw_pubkey_gen` calls
-  # this function with stop = 2**WOTS_TW_CHAIN_BITS - 1, which is clamped, so
-  # the Merkle authentication path stays faithful to the tree.
-  original_chain_iter = shrincs.wots_tw_chain_iter
-
-  def over_incremented_chain_iter(
-    node: bytes,
-    start: int,
-    stop: int,
-    pk_seed: bytes,
-    layer: int,
-    tree_address: int,
-    keypair_index: int,
-    chain_index: int,
-  ) -> bytes:
-    over = min(stop + 1, 2 ** shrincs.WOTS_TW_CHAIN_BITS - 1)
-    return original_chain_iter(
-      node, start, over, pk_seed, layer, tree_address, keypair_index, chain_index
-    )
-
-  with patch("impl.shrincs.wots_tw_chain_iter", over_incremented_chain_iter):
-    sig = shrincs.shrincs_sign(
-      fx.inp.message, fx.inp.ctx, fx.inp.seckey, fx.inp.state_ctr, fx.inp.opt_rand
-    )
-
-  if isinstance(sig, shrincs.Err):
-    raise ValueError(f'signing failed for invalid WOTS-TW signature: {sig.error!r}')
+def wots_node_flip(fx: Fixture) -> InvalidSignatureVector:
+  if fx.path == 'stateful':
+    leaf_depth = shrincs.FXMSS_HEIGHT - fx.sig[0]
+    leaf_index_size = shrincs.ceildiv(min(leaf_depth, shrincs.FXMSS_INDEX_BITS), 8)
+    node_offset = 1 + 16 + leaf_index_size + 2
+  else:
+    node_offset = 1 + 16 + shrincs.FORS_SIGNATURE_SIZE
 
   return fx.mutation(
-    comment='Invalid WOTS-TW signature: correct checksum, chains not incremented correctly (stateless)',
-    signature=sig,
+    comment=f'Bit flipped in the first WOTS node ({fx.path})',
+    signature=flip_bit(fx.sig, 8 * node_offset),
   )
 
 
@@ -699,6 +675,7 @@ def generate_signatures_invalid_test_vectors() -> None:
       pk_seed_flip(fx),
       randomizer_flip(fx),
       signature_body_flip(fx),
+      wots_node_flip(fx),
       trailing_zero_byte(fx),
       trailing_random_bytes(fx),
       empty_signature(fx),
@@ -719,7 +696,6 @@ def generate_signatures_invalid_test_vectors() -> None:
     # Stateless-only mutations
     else:
       vectors += [
-        invalid_wots_tw_signature(fx),
         fors_preimage_flip(fx),
         intermediate_xmss_auth_flip(fx),
       ]
