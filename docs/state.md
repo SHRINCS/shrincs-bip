@@ -39,7 +39,9 @@ A robust state storage medium MUST NOT:
 - Encourage backup and restore of state counters.
 - Conflate the state counters of different SHRINCS keys.
 
-It is possible to combine multiple unsafe state storage media into a cohesive redundant system (see [Redundancy](#redundancy)), but having at least one robust state storage medium is safest, even if that medium only stores a commitment and not the full state itself (see [Offloading](#offloading)).
+It is possible to combine multiple unsafe state storage media into a cohesive redundant system (see [Redundancy](#redundancy)).
+As a cohesive system, the redundant media system MUST be robust.
+Signers SHOULD have at least one robust state storage medium in the system, even if that medium only stores a commitment and not the full state itself (see [Offloading](#offloading)).
 
 ### Store-then-Sign
 
