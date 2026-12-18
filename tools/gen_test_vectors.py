@@ -1,4 +1,5 @@
 from typing import NamedTuple, Optional
+from unittest.mock import patch
 from impl import shrincs
 from binascii import hexlify, unhexlify
 import csv
@@ -522,13 +523,10 @@ def invalid_wots_c_signature(fx: Fixture) -> InvalidSignatureVector:
       node, start, over, pk_seed, node_height, node_index, chain_index
     )
 
-  shrincs.wots_c_chain_iter = over_incremented_chain_iter
-  try:
+  with patch("impl.shrincs.wots_c_chain_iter", over_incremented_chain_iter):
     sig = shrincs.shrincs_sign(
       fx.inp.message, fx.inp.ctx, fx.inp.seckey, fx.inp.state_ctr, fx.inp.opt_rand
     )
-  finally:
-    shrincs.wots_c_chain_iter = original_chain_iter
 
   if isinstance(sig, shrincs.Err):
     raise ValueError(f'signing failed for invalid WOTS+C signature: {sig.error!r}')
@@ -563,14 +561,10 @@ def invalid_wots_c_constant_sum(fx: Fixture) -> InvalidSignatureVector:
         return (counter, indexes)
     return shrincs.Err(shrincs.WotsCGrindExhausted())
 
-  original_grind = shrincs.wots_c_grind_to_constant_sum
-  shrincs.wots_c_grind_to_constant_sum = grind_to_first_non_constant_sum
-  try:
+  with patch("impl.shrincs.wots_c_grind_to_constant_sum", grind_to_first_non_constant_sum):
     sig = shrincs.shrincs_sign(
       fx.inp.message, fx.inp.ctx, fx.inp.seckey, fx.inp.state_ctr, fx.inp.opt_rand
     )
-  finally:
-    shrincs.wots_c_grind_to_constant_sum = original_grind
 
   if isinstance(sig, shrincs.Err):
     raise ValueError(f'signing failed for non-constant-sum WOTS+C vector: {sig.error!r}')
@@ -633,13 +627,10 @@ def invalid_wots_tw_signature(fx: Fixture) -> InvalidSignatureVector:
       node, start, over, pk_seed, layer, tree_address, keypair_index, chain_index
     )
 
-  shrincs.wots_tw_chain_iter = over_incremented_chain_iter
-  try:
+  with patch("impl.shrincs.wots_tw_chain_iter", over_incremented_chain_iter):
     sig = shrincs.shrincs_sign(
       fx.inp.message, fx.inp.ctx, fx.inp.seckey, fx.inp.state_ctr, fx.inp.opt_rand
     )
-  finally:
-    shrincs.wots_tw_chain_iter = original_chain_iter
 
   if isinstance(sig, shrincs.Err):
     raise ValueError(f'signing failed for invalid WOTS-TW signature: {sig.error!r}')
