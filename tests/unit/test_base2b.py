@@ -97,6 +97,17 @@ UNALIGNED_LONG_INPUT: list[Case] = [
 
 
 class Base2bTest(unittest.TestCase):
+  def test_fors_digest_uses_only_its_leading_130_bits(self) -> None:
+    # Ten 13-bit FORS indices occupy 130 bits of a 17-byte digest.
+    prefix = bytes(16)
+    cases = ((0x00, 0), (0x3f, 0), (0x40, 1), (0x7f, 1), (0x80, 2), (0xff, 3))
+    for tail, last_index in cases:
+      with self.subTest(tail=tail):
+        self.assertEqual(
+          base_2b(prefix + bytes([tail]), 13, 10),
+          [0] * 9 + [last_index],
+        )
+
   def check(self, cases: list[Case]) -> None:
     for name, x, b, out_len, expected in cases:
       with self.subTest(name, b=b, out_len=out_len):
