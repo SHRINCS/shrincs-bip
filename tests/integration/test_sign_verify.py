@@ -368,11 +368,13 @@ class ContextBindingTest(unittest.TestCase):
     assert not isinstance(keypair, Err), keypair
     sk, pk = keypair
 
-    sig = shrincs_sign(MESSAGE, b"ctx-one", sk, state_ctr, None)
+    # Exercise the longest valid context on both signing paths.
+    ctx = bytes(range(255))
+    sig = shrincs_sign(MESSAGE, ctx, sk, state_ctr, None)
     assert not isinstance(sig, Err), sig
-    self.assertTrue(shrincs_verify(MESSAGE, sig, b"ctx-one", pk))
+    self.assertTrue(shrincs_verify(MESSAGE, sig, ctx, pk))
     self.assertFalse(shrincs_verify(MESSAGE, sig, b"", pk))
-    self.assertFalse(shrincs_verify(MESSAGE, sig, b"ctx-two", pk))
+    self.assertFalse(shrincs_verify(MESSAGE, sig, flip_bit(ctx, 8 * len(ctx) - 1), pk))
 
   def test_stateful_signature_is_bound_to_context(self):
     self.assert_context_binding(0)
