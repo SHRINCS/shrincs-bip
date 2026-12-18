@@ -23,6 +23,8 @@ def flip_bit(data: bytes, index: int) -> bytes:
   Return a copy of `data` with the bit at index `index` flipped, counting bits
   from the most significant bit of the first byte.
   """
+  if index < 0 or index >= 8 * len(data):
+    raise ValueError(f'bit index {index} out of range for {len(data)}-byte input')
   mutated = bytearray(data)
   mutated[index // 8] ^= 0x80 >> (index % 8)
   return bytes(mutated)
@@ -308,6 +310,22 @@ SIGNATURES_VALID_TEST_VEC_INPUTS = [
     state_ctr=None,
     opt_rand=None
   ),
+
+  # Stateless, empty message
+  SignVectorInput(
+    message=b"",
+    ctx=b"",
+    seckey=unhexlify(
+      b"e4daa18d4d3d8f7cfe6104fe5aabb269" +
+      b"3ac6fb705fa74d891ea82c91363aa8a6" +
+      b"84c511b51848a5d57d3114a2aa8c84b6" +
+      b"ef6fb9bb2f0fdbb52d01a406deed9c2a" +
+      b"0008" +
+      b"760f261e1f8153883e04df63f7e5e0b8"
+    ),
+    state_ctr=None,
+    opt_rand=None
+  ),
 ]
 
 
@@ -391,6 +409,11 @@ class Fixture:
 
 
 def message_flip(fx: Fixture) -> InvalidSignatureVector:
+  if not fx.inp.message:
+    return fx.mutation(
+      comment=f'Empty message changed to a nonempty message ({fx.path})',
+      message=b"\x00",
+    )
   index = 8 * len(fx.inp.message) // 2
   return fx.mutation(
     comment=f'Bit flipped in the message ({fx.path})',
