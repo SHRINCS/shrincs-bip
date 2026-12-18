@@ -391,6 +391,29 @@ def empty_pubkey(fx: Fixture) -> InvalidSignatureVector:
   )
 
 
+def pk_seed_flip(fx: Fixture) -> InvalidSignatureVector:
+  """Flip a bit inside the pk_seed portion of the public key."""
+  return fx.mutation(
+    comment=f'Bit flipped in the pk_seed portion of the pubkey ({fx.path})',
+    pubkey=flip_bit(fx.pubkey, 3),
+  )
+
+
+def wrong_pubkey(fx: Fixture) -> InvalidSignatureVector:
+  """Generate a valid public key from an independent fixed seed."""
+  seed = bytes(range(48))
+  sf_structure = bytes([shrincs.FXMSS_SHAPE_UNBALANCED, 1])
+  keypair = shrincs.shrincs_keygen(seed, sf_structure)
+  if isinstance(keypair, shrincs.Err):
+    raise ValueError(f'failed to generate alternative pubkey: {keypair.error!r}')
+  _, pubkey = keypair
+  assert pubkey != fx.pubkey
+  return fx.mutation(
+    comment=f'Valid signature verified under a different pubkey ({fx.path})',
+    pubkey=pubkey,
+  )
+
+
 def randomizer_flip(fx: Fixture) -> InvalidSignatureVector:
   """
   Flip a bit in the R field (the first 16 bytes of the signature, right
@@ -412,6 +435,28 @@ def signature_body_flip(fx: Fixture) -> InvalidSignatureVector:
   return fx.mutation(
     comment=f'Bit flipped in the signature body ({fx.path})',
     signature=bytes(mutated),
+  )
+
+
+def fors_preimage_flip(fx: Fixture) -> InvalidSignatureVector:
+  """Flip a bit in the first FORS preimage, after the indicator and R fields."""
+  assert fx.path == 'stateless'
+  return fx.mutation(
+    comment='Bit flipped in the first FORS preimage (stateless)',
+    signature=flip_bit(fx.sig, 8 * (1 + 16)),
+  )
+
+
+def intermediate_xmss_auth_flip(fx: Fixture) -> InvalidSignatureVector:
+  """Flip a bit in the first authentication node in the second XMSS layer."""
+  assert fx.path == 'stateless'
+  offset = (
+    1 + 16 + shrincs.FORS_SIGNATURE_SIZE
+    + shrincs.SPHX_XMSS_SIGNATURE_SIZE + shrincs.WOTS_TW_CHAINS_SIZE
+  )
+  return fx.mutation(
+    comment='Bit flipped in an intermediate XMSS authentication node (stateless)',
+    signature=flip_bit(fx.sig, 8 * offset),
   )
 
 
@@ -652,6 +697,7 @@ def generate_signatures_invalid_test_vectors() -> None:
       sl_root_flip(fx),
       sf_root_flip(fx),
       empty_pubkey(fx),
+      pk_seed_flip(fx),
       randomizer_flip(fx),
       signature_body_flip(fx),
       trailing_zero_byte(fx),
@@ -673,7 +719,13 @@ def generate_signatures_invalid_test_vectors() -> None:
 
     # Stateless-only mutations
     else:
-      vectors.append(invalid_wots_tw_signature(fx))
+      vectors += [
+        invalid_wots_tw_signature(fx),
+        fors_preimage_flip(fx),
+        intermediate_xmss_auth_flip(fx),
+      ]
+
+    vectors.append(wrong_pubkey(fx))
 
   for vec in vectors:
     if shrincs.shrincs_verify(vec.message, vec.signature, vec.ctx, vec.pubkey):
