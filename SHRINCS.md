@@ -42,6 +42,11 @@ As a result, stateful SHRINCS signatures can be many times smaller than those of
 The minimum combined size of a SHRINCS public key and stateful signature is roughly <!-- CONST START SLH_DSA_128S_SIZE_RATIO -->13.23<!-- CONST END SLH_DSA_128S_SIZE_RATIO -->x smaller than that of SLH-DSA-SHA2-128s[^slhdsa] and <!-- CONST START ML_DSA_SIZE_RATIO -->6.26<!-- CONST END ML_DSA_SIZE_RATIO -->x smaller than that of the lattice-based ML-DSA-44 scheme (which targets NIST security category 2, whereas SHRINCS targets category 1).
 
 
+## Language
+
+The key words "MUST", "MUST NOT", "REQUIRED", "SHALL", "SHALL NOT", "SHOULD", "SHOULD NOT", "RECOMMENDED", "NOT RECOMMENDED", "MAY", and "OPTIONAL" in this document are to be interpreted as described in [BCP 14](https://www.rfc-editor.org/bcp/bcp14) [[RFC2119](https://www.rfc-editor.org/info/rfc2119/)] [[RFC8174](https://www.rfc-editor.org/info/rfc8174/)] when, and only when, they appear in all capitals, as shown here.
+
+
 ## Overview
 
 At a high level, a SHRINCS instance combines two hash-based signature schemes:
@@ -184,7 +189,7 @@ The [work-in-progress security analysis](https://github.com/SHRINCS/Security-Ana
 This specification claims no other security property for SHRINCS signatures, such as strong unforgeability (SUF-CMA) or the beyond-unforgeability features (BUFF)[^buff].
 In particular, message binding is weak in SHRINCS: a signer can produce a signature that is valid for two different messages with about 2<sup>70</sup> SHA-256 compressions.
 
-Signers and verifiers of SHRINCS **must not depend on unproven security properties.**
+Signers and verifiers of SHRINCS **MUST NOT depend on unproven security properties.**
 
 
 ## Rationale
@@ -270,7 +275,7 @@ This specification does not define a dedicated hybrid signature scheme for the f
   It therefore does not introduce an entirely new family of cryptographic assumptions.
 
 The limited additional benefits of a dedicated combiner do not justify its complexity.
-Applications that want to hedge against state reuse, implementation flaws, or other failures affecting SHRINCS can instead combine it with another signature scheme through concatenation.
+Applications that want to hedge against state reuse, implementation flaws, or other failures affecting SHRINCS MAY combine it with another signature scheme through concatenation or composition.
 
 ### Why NIST security category 1?
 
@@ -323,12 +328,12 @@ This doubles the number of public keys in every script, and introduces combinato
 
 The security of stateful signing requires that a state counter value is never reused under the same key pair.
 Reusing a state counter value under the same key pair can enable anyone who observes the resulting signatures to produce forgeries.
-Implementations can prevent such reuse by enforcing the invariants specified in [On Managing State](#on-managing-state).
-Implementations that cannot safely manage state can still generate valid SHRINCS key pairs and sign using the stateless component.
+Implementations MUST prevent such reuse by enforcing the invariants specified in [On Managing State](#on-managing-state).
+Implementations that cannot safely manage state MAY still generate valid SHRINCS key pairs but MUST NOT sign using the stateful component.
 If a key pair's state counter is lost, corrupted, or otherwise uncertain, an implementation MUST refuse stateful signing.
 The stateless component allows the implementation to do so while always maintaining the ability to sign with that key pair.
 
-Signers MAY provably disable the stateful component by setting `sf_root` to a transparent public constant such as `zeros(16)`.
+Signers MAY provably disable the stateful component by setting `sf_root` to a transparent public constant, such as `zeros(16)`.
 See [Disabling a Signing Component](#disabling-a-signing-component).
 
 ### Why does the stateful path use "flexible" XMSS?
@@ -414,7 +419,7 @@ To remedy this, hardware wallets can implement a software-level trade-off in SLH
 
 Since these hardware wallets typically have very weak processing power and require human interaction to produce a set of signatures, a signature budget of 2<sup>40</sup> is already overkill in this context, and so can safely be reduced while preserving the stateless property of SLH-DSA (assuming the key is not exported to a higher-power signing device).
 
-Implementations using hypertree pruning must reproduce the same pruning strategy when regenerating a key.
+Implementations using hypertree pruning MUST reproduce the same pruning strategy when regenerating a key.
 
 
 ## Specification
@@ -461,7 +466,7 @@ We show formulas for how these are computed, using the integer operations define
 |`FXMSS_SIGNATURE_SIZE_MIN`| <!-- CONST START FXMSS_SIGNATURE_SIZE_MIN -->530<!-- CONST END FXMSS_SIGNATURE_SIZE_MIN --> | `2 + WOTS_C_CHAINS_SIZE + 16` | The minimum byte size of an FXMSS signature. |
 |`FXMSS_SIGNATURE_SIZE_MAX`| <!-- CONST START FXMSS_SIGNATURE_SIZE_MAX -->4594<!-- CONST END FXMSS_SIGNATURE_SIZE_MAX --> | `2 + WOTS_C_CHAINS_SIZE + 16 * FXMSS_HEIGHT` | The maximum byte size of an FXMSS signature. |
 |`SHRINCS_SF_SIGNATURE_SIZE_MIN`| <!-- CONST START SHRINCS_SF_SIGNATURE_SIZE_MIN -->548<!-- CONST END SHRINCS_SF_SIGNATURE_SIZE_MIN --> | `1 + 16 + 1 + FXMSS_SIGNATURE_SIZE_MIN` | The minimum byte size of a stateful SHRINCS signature: an indicator byte, a randomizer, a leaf index, and an FXMSS signature. |
-|`SHRINCS_SF_SIGNATURE_SIZE_MAX`| <!-- CONST START SHRINCS_SF_SIGNATURE_SIZE_MAX -->4615<!-- CONST END SHRINCS_SF_SIGNATURE_SIZE_MAX --> | `1 + 16 + ceildiv(FXMSS_INDEX_BITS, 8) + FXMSS_SIGNATURE_SIZE_MAX` | The maximum byte size of a stateful SHRINCS signature. Must stay below `SHRINCS_SL_SIGNATURE_SIZE`, so that the two signature shapes remain distinguishable by length. |
+|`SHRINCS_SF_SIGNATURE_SIZE_MAX`| <!-- CONST START SHRINCS_SF_SIGNATURE_SIZE_MAX -->4615<!-- CONST END SHRINCS_SF_SIGNATURE_SIZE_MAX --> | `1 + 16 + ceildiv(FXMSS_INDEX_BITS, 8) + FXMSS_SIGNATURE_SIZE_MAX` | The maximum byte size of a stateful SHRINCS signature. MUST stay below `SHRINCS_SL_SIGNATURE_SIZE`, so that the two signature shapes remain distinguishable by length. |
 
 #### Stateless Constants
 
@@ -513,15 +518,15 @@ A function signature states the size of each value it takes and returns, in the 
 They are inert in the implementation, and the sizes they state are requirements on any implementation.
 
 - `Bytes[n]` is a byte string of exactly `n` bytes.
-  `n` may be an arithmetic expression over the constants this document defines, evaluated for the parameter set in force, as in `Bytes[2 + WOTS_C_CHAINS_SIZE]`.
+  `n` MAY be an arithmetic expression over the constants this document defines, evaluated for the parameter set in force, as in `Bytes[2 + WOTS_C_CHAINS_SIZE]`.
 - `Bytes[a:b]` is a byte string of at least `a` and at most `b` bytes.
   Both bounds are inclusive, unlike a Python slice.
-  Either may be omitted: `Bytes[a:]` is at least `a` bytes, and `Bytes[:b]` at most `b`.
+  Either MAY be omitted: `Bytes[a:]` is at least `a` bytes, and `Bytes[:b]` at most `b`.
 - A bare `bytes` is bounded only by its callers.
 - `UInt8`, `UInt16`, `UInt32` and `UInt64` are integers in the ranges `[0, 2**8)`, `[0, 2**16)`, `[0, 2**32)` and `[0, 2**64)` respectively, serialized as described in [Utilities](#utilities).
   A bare `int` is an integer of unbounded width, and no value in this specification is negative.
 - `Array[T, n]` is a sequence of exactly `n` values of type `T`.
-  `n` may be an arithmetic expression over the constants this document defines, as it may in `Bytes[n]`.
+  `n` MAY be an arithmetic expression over the constants this document defines, as it may in `Bytes[n]`.
 - `list[T]` is a sequence of values of type `T`, as many of them as the paragraph beneath the signature states.
 - `tuple[...]` is a fixed group of values of the given types, in that order, returned by the functions which produce more than one.
   Each element is written into the field its caller gives it, so the group has no size of its own.
@@ -539,8 +544,8 @@ Writing one into a narrower field is an error rather than a value reduced to fit
 Assertions at function entry state additional input preconditions.
 Like the annotated types, these preconditions are normative.
 They express bounds and relationships between inputs, such as an index fitting a tree height or a signature length matching a leaf depth.
-Callers must ensure that they hold before invoking the function.
-A range stated for an output is normative in the same way, and callers may rely on it.
+Callers MUST ensure that these bounds hold before invoking the function.
+A range stated for an output is normative in the same way, and callers MAY rely on it.
 When the inputs of `shrincs_keygen`, `shrincs_sign` and `shrincs_verify` meet their annotated types, no entry assertion in this specification fails.
 An implementation therefore does not need to check them at run time.
 
@@ -571,7 +576,7 @@ For a local variable `x` holding an integer or a byte string, `x op= y` assigns 
 
 Every algorithm and every derived constant in this specification is computed with exact integer arithmetic.
 Division in them appears only in the two integer forms above, so the specification never leaves a rounding decision to the implementation.
-Note that `ceildiv(a, b)` must round up for every `a` it is given: writing it as a division that rounds toward zero, which is what the division operator does in most languages, would silently round down instead.
+Note that `ceildiv(a, b)` MUST round up for every `a` it is given: writing it as a division that rounds toward zero, which is what the division operator does in most languages, would silently round down instead.
 
 Every quantity in this specification denotes a mathematical integer, and every operation on one is exact.
 Arithmetic never wraps at a machine word boundary, saturates, or implicitly truncates its result.
@@ -587,7 +592,7 @@ Unless stated otherwise, all integers are serialized to and parsed from bytes as
 
 #### Integer shifts
 
-Both operands are integers and must satisfy `x >= 0` and `n >= 0`.
+Both operands are integers and MUST satisfy `x >= 0` and `n >= 0`.
 
 - `x << n` equals `x * (2**n)`.
 - `x >> n` equals `x // (2**n)`.
@@ -1253,16 +1258,17 @@ This accounts for two intentional differences from `H_msg_sl`:
 
 - The only difference between `T_sf`, `T_sl`, `T_k`, `F`, and `H` is the byte-length of the third input parameter.
   They are defined as different hash functions for security.
-- `PRF_msg_sl` may be replaced with an XOF such as MGF1-SHA-256 or SHAKE256, from which the caller can sample multiple randomizers for the purposes of grinding to implement hypertree pruning[^pruning] more efficiently.
-  For security, the XOF itself needs to provide the required security guarantees of a PRF, and the XOF should absorb the same inputs as `PRF_msg_sl`.
+- `PRF_msg_sl` MAY be replaced with an XOF such as MGF1-SHA-256 or SHAKE256, from which the caller can sample multiple randomizers for the purposes of grinding to implement hypertree pruning[^pruning] more efficiently.
+  For security, the XOF itself MUST provide the required security guarantees of a PRF, and the XOF MUST absorb at least the same inputs as `PRF_msg_sl`.
 - `F(...)` is the most performance-critical hash function to optimize, as it dominates the runtime of signing, keygen, and verification.
-- The padded `pk_seed` should be absorbed into a SHA-256 midstate which is cached and reused.
+- The padded `pk_seed` SHOULD be absorbed into a SHA-256 midstate which is cached and reused.
   **This doubles performance.**
-- These tweakable hash functions often handle secret inputs like `sk_seed`, so implementations should be free of control flows which branch and leak side-channel information based on potentially-secret data.
-  Inputs should not be copied in memory unless securely erased afterwards.
+- These tweakable hash functions often handle secret inputs like `sk_seed`, so signer implementations SHOULD be free of control flows which branch and leak side-channel information based on potentially-secret data.
+  Sensitive inputs SHOULD NOT be copied around in memory.
+  If they are copied, sensitive data MUST be securely erased or overwritten when computations are complete.
 - Many of these hash functions are invoked on independent data, and so can be run in parallel.
-  Platforms with access to vectorized (SIMD) instruction sets on x86[^simd_x86] or ARM[^simd_arm] CPUs may utilize them to parallelize SHA-256[^sha256x8] to improve performance significantly: a factor of 4 or more in some cases.
-- Implementors can use SHA2 hardware acceleration[^sha_ni], though this is best used to accelerate verification, not signing or keygen[^sha_ni_bench].
+  Platforms with access to vectorized (SIMD) instruction sets on x86[^simd_x86] or ARM[^simd_arm] CPUs MAY utilize them to parallelize SHA-256[^sha256x8] to improve performance significantly: a factor of 4 or more in some cases.
+- Implementors MAY use SHA2 hardware acceleration[^sha_ni], though this is best used to accelerate verification, not signing or keygen[^sha_ni_bench].
 
 
 ### WOTS Schemes
@@ -1646,13 +1652,13 @@ WOTS_C_CONSTANT_SUM = ceildiv(
 ```
 
 Only a subset of index-sets have this "constant-sum" property - for the chosen parameters, about 2<sup><!-- CONST START WOTS_C_CONST_SUM_MESSAGES_LOG -->122<!-- CONST END WOTS_C_CONST_SUM_MESSAGES_LOG --></sup> out of the possible 2<sup>128</sup> sets of indexes.
-To map a given message onto this subset, the signer must _grind_ a hash function applied to the message and a rolling integer counter.
+To map a given message onto this subset, the signer _grinds_ a hash function applied to the message and a rolling integer counter.
 The hash function ensures the surjective mapping of messages to index-sets is one-way and distributed randomly.
 If the mapping were not one-way, an attacker could work backwards to find other messages valid under the same signature.
 
 Eventually the signer finds a counter which maps the message to a set of indexes that sum to `WOTS_C_CONSTANT_SUM`.
 The signer MUST use the smallest such counter, so that grinding is deterministic.
-A parallel search can find a larger counter first, and must not return it.
+A parallel search can find a larger counter first, and MUST NOT return it.
 The signer writes this counter in the first two bytes of the WOTS+C signature, before the hash chain values.
 The verifier rejects counters which don't map the message to a constant-sum index-set.
 It accepts every counter which does, so determinism protects the signer: signing the same message twice under one state with two different counters reveals two sets of chain values under one WOTS+C key.
@@ -1905,7 +1911,7 @@ Their tree structures differ: XMSS (stateless path) is always a perfectly balanc
 In XMSS (stateless path), merkle trees are always perfectly balanced, and always have a fixed height `SPHX_XMSS_HEIGHT`.
 This matches the XMSS tree structure specified in FIPS-205.
 
-In FXMSS (stateful path), merkle trees can be balanced or unbalanced, and the WOTS+C leaf keys may be placed up to `FXMSS_HEIGHT` layers deep.
+In FXMSS (stateful path), merkle trees can be balanced or unbalanced, and the WOTS+C leaf keys MAY be placed up to `FXMSS_HEIGHT` layers deep.
 This permits more flexible constructions.
 
 Notably for security, XMSS is always used as part of the SPHINCS (SLH-DSA) framework to sign trusted messages generated by the signer, while FXMSS is used as a standalone scheme and so may sign untrusted messages.
@@ -2270,7 +2276,7 @@ Eventually, after `depth + 1` signatures, the UXMSS stateful path will be exhaus
 
 For most use cases, unless compute power is very limited, we recommend setting `depth = FXMSS_HEIGHT` for UXMSS (the maximum), as even a WOTS+C leaf at maximum depth will still produce a shorter signature than the stateless path.
 FXMSS depth cannot exceed `FXMSS_HEIGHT = 255` because the FXMSS node height number is encoded into the signature and `ADRS` as a single byte.
-The `depth` of a UXMSS tree must not be zero.
+The `depth` of a UXMSS tree MUST NOT be zero.
 
 
 ##### `FXMSS_SHAPE_BALANCED`
@@ -2297,40 +2303,40 @@ The `depth` of the BXMSS tree at key generation time has a significant impact on
 The exact size of the constant-size signatures is also dictated by `depth`: each step further from the root node we take, we must add 16 bytes to the FXMSS signature.
 Furthermore, each step doubles the number of leaf nodes, and so doubles the signature budget, but also doubles the amount of computational work needed for BXMSS key generation and/or signing.
 
-Signer implementations may specify any depth up to `BXMSS_MAX_DEPTH`.
+Signer implementations MAY specify any depth up to `BXMSS_MAX_DEPTH`.
 Typical depths range from `depth = 8` (256 signatures, matching the budget of UXMSS) to `depth = 20` (about 1 million signatures).
-The `depth` of a BXMSS tree must not be zero.
+The `depth` of a BXMSS tree MUST NOT be zero.
 
 
 ##### Custom Shapes
 
 This specification only defines two shapes: BXMSS and UXMSS. For security and privacy we highly recommend signers stick to the two prescribed shapes.
 
-Signers _may_ design custom shapes,[^fxmss_node_index] as the verifier is agnostic to the shape of the signer's FXMSS tree.
+Signers MAY design custom shapes,[^fxmss_node_index] as the verifier is agnostic to the shape of the signer's FXMSS tree.
 
 To define a custom shape, pick a set `L` of WOTS+C leaf node positions.
 A node position is a non-negative integer tuple `(height, index)`, where `height <= FXMSS_HEIGHT` and `index < 2**FXMSS_INDEX_BITS`.
 The root of the FXMSS tree is `r = (FXMSS_HEIGHT, 0)`.
 Let `I` be the set of all internal nodes connecting the root `r` to all the leaves in `L`.
-Each internal node at `(h, i)` has child nodes at positions `(h-1, 2*i)` and `(h-1, 2*i + 1)`, both of which must be in the union `L ∪ I`.
+Each internal node at `(h, i)` has child nodes at positions `(h-1, 2*i)` and `(h-1, 2*i + 1)`, both of which MUST be in the union `L ∪ I`.
 Let `depth` denote the depth byte.
 Nodes in `L` have no children.
 
 The requirements for a custom shape are as follows.
 
-- `L` must not contain the root node `r`.
-- The sets `L` and `I` must be fully determined by the `shape` and `depth` bytes at key generation time, and must never change for that key.
-- The sets `L` and `I` must not intersect, i.e. an FXMSS node can be a leaf node _or_ an internal node, but not both.
-- Every node in `I` must have exactly two child nodes.
-- For every leaf node `(height, index)` in `L`, there must be a valid path through nodes in the union `L ∪ I`, back to `r`.
+- `L` MUST NOT contain the root node `r`.
+- The sets `L` and `I` MUST be fully determined by the `shape` and `depth` bytes at key generation time, and MUST NOT change for that key.
+- The sets `L` and `I` MUST NOT intersect, i.e. an FXMSS node can be a leaf node _or_ an internal node, but not both.
+- Every node in `I` MUST have exactly two child nodes.
+- For every leaf node `(height, index)` in `L`, there MUST be a valid path through nodes in the union `L ∪ I`, back to `r`.
 
-A custom shape must have an accompanying _leaf selection function,_ which is a pure function of the `shape` and `depth` bytes, and a non-negative `state_ctr < |L|`.
-A leaf selection function _must_ be a _bijection_ between state counters in `[0 ... |L|-1]` and leaf nodes in `L`.
-It must return a failure signal for any other state counters not in `[0 ... |L|-1]`.
-The leaf selection function _may_ vary between SHRINCS key pairs, but it _must_ be fixed at key generation, so that no WOTS+C leaf is ever reused as long as the state counter is handled safely.
+A custom shape MUST have an accompanying _leaf selection function,_ which is a pure function of the key `shape` and `depth` bytes, and a non-negative `state_ctr < |L|`.
+A leaf selection function MUST be a _bijection_ between state counters in `[0 ... |L|-1]` and leaf nodes in `L`.
+It MUST return a failure signal for any other state counters not in `[0 ... |L|-1]`.
+The leaf selection function MAY vary between SHRINCS key pairs, but it MUST be fixed at key generation, so that no WOTS+C leaf is ever reused as long as the state counter is handled safely.
 
-The custom shape must have its own defined `shape` byte, distinct from `FXMSS_SHAPE_BALANCED` and `FXMSS_SHAPE_UNBALANCED`.
-The `(shape, depth)` bytes must be populated in the `SF_WOTS_C_PRF` ADRS type to ensure domain separation between structures.
+The custom shape MUST have its own defined `shape` byte, distinct from `FXMSS_SHAPE_BALANCED` and `FXMSS_SHAPE_UNBALANCED`.
+The `(shape, depth)` bytes MUST be populated in the `SF_WOTS_C_PRF` ADRS type to ensure domain separation between structures.
 
 
 ##### Caveats
@@ -2341,8 +2347,8 @@ The `(shape, depth)` bytes must be populated in the `SF_WOTS_C_PRF` ADRS type to
   Its root is the only position a WOTS+C leaf could occupy, and a signature made there carries no authentication path, so it falls below `FXMSS_SIGNATURE_SIZE_MIN` and every verifier rejects it.
   Signers MUST NOT use a depth-zero tree; `shrincs_keygen` and `shrincs_sign` both return `Err(InvalidFxmssStructure())` for a BXMSS or UXMSS tree of depth zero.
   The signature counts given for each shape above therefore apply only from depth 1 upwards.
-- Custom shapes may assign arbitrary meaning to the `depth` byte, so `depth == 0` for custom shapes does not necessarily mean the structure generates a depth-zero FXMSS tree.
-- Implementations must take care when using SHRINCS secret keys imported from untrusted sources, especially if depending on shape and depth bytes for security-critical logic.
+- Custom shapes MAY assign arbitrary meaning to the `depth` byte, so `depth == 0` for custom shapes does not necessarily mean the structure generates a depth-zero FXMSS tree.
+- Implementations MUST treat imported SHRINCS secret keys (including the shape and depth bytes) as untrusted data, and MUST re-derive and verify `sf_root` and `sl_root` before using the key.
 
 
 #### Algorithms
@@ -2850,7 +2856,7 @@ def slh_dsa_digest_message(
 <!-- DOC START slh_dsa_sign -->
 The SLH-DSA signing function. Signs `message` with `sk_seed`, prepending the context `ctx`;
 uses `pk_seed` as the public seed, derives the randomizer from `sk_prf`/`opt_rand`, and binds the
-signature to `sl_root`. Verifiers must use `slh_dsa_verify` with the same `ctx`.
+signature to `sl_root`. Verifiers MUST use `slh_dsa_verify` with the same `ctx`.
 
 When `opt_rand` is `None`, the algorithm uses `pk_seed` in its place, resulting in the
 _deterministic variant_ of SLH-DSA.
@@ -2906,7 +2912,7 @@ def slh_dsa_sign(
 
 <!-- DOC START slh_dsa_verify -->
 The SLH-DSA verification function. Recovers the root-tree root from a `signature` on `message`
-(with context `ctx`) and checks it against `sl_root`. Signatures must be produced via
+(with context `ctx`) and checks it against `sl_root`. Signatures MUST be produced via
 `slh_dsa_sign` with the same `ctx`.
 
 - Inputs:
@@ -3015,25 +3021,25 @@ This mirrors the interface of SLH-DSA[^slhdsa], and in fact the stateless signin
 A SHRINCS secret key needs its accompanying state to use the high-efficiency stateful signing component.
 Every SHRINCS key has a fixed number of stateful signature slots which allow the signer to use compact WOTS+C signatures via the FXMSS (stateful) signing path.
 As previously discussed in [the section on WOTS](#wots-schemes), reusing a one-time signature keypair within FXMSS to sign distinct messages will break the security of the scheme and permit forgeries.
-To avoid using the same WOTS+C keypair more than once, signers using FXMSS must track a single integer, called the _state counter._
+To avoid using the same WOTS+C keypair more than once, signers using FXMSS MUST track a single integer, called the _state counter._
 This counter tracks the number of signatures previously issued by the keypair.
-It increments once for every stateful FXMSS signature created, and _must never decrement._
+It increments once for every stateful FXMSS signature created, and _MUST NOT decrement._
 When signing, the SHRINCS stateful signing algorithm chooses which WOTS+C leaf to use based on the state counter and the FXMSS tree structure.
-Signers may restrict the tree depths and counter range they support. The last usable counter is determined by both the tree and the signer's supported counter range.
+Signers MAY restrict the tree depths and counter range they support. The last usable counter is determined by both the tree and the signer's supported counter range.
 
 It is **absolutely critical for security that signers manage state counters extremely carefully.**
-Implementors must take care to avoid many dangerous state management practices which lead to state reuse:
+Implementors are advised to avoid dangerous state management practices which lead to state reuse:
 
-- State counters must not be backed up and restored by any mechanism.
-- State counters must not live in unprotected storage (e.g. shared memory, a user-accessible folder, etc).
-- State counters must not be exported and imported into other software.
-- Implementations must not allow concurrent signing.
-- If the next counter is within the signer's supported counter range, signers must increment the state counter in persistent storage _before_ computing an FXMSS signature.
-- If incrementing the last usable counter would exceed that range, signers must record exhaustion in persistent storage _before_ signing with that counter. Subsequent calls must pass `None` to use the stateless path.
+- State counters MUST NOT be backed up and restored by any mechanism.
+- State counters MUST NOT live in unprotected storage (e.g. shared memory, a user-accessible folder, etc).
+- State counters MUST NOT be exported and imported into other software.
+- Implementations MUST NOT allow concurrent signing.
+- If the next counter is within the signer's supported counter range, signers MUST increment the state counter in persistent storage _before_ computing an FXMSS signature.
+- If incrementing the last usable counter would exceed that range, signers MUST record exhaustion in persistent storage _before_ signing with that counter. Subsequent calls MUST pass `None` to use the stateless path.
 
 Implementations MUST ensure that a state counter is not modified, accidentally or maliciously, other than by the updates specified in this section.
-Signers are highly encouraged to store state counters only in durable, persistent, rollback-resistant storage.
-If incrementing and persisting the state counter fails for any reason, the signer must abort signing or switch to the stateless path.
+Signers MUST store state counters only in durable, persistent, rollback-resistant storage, except where secondary media are used for redundancy purposes.
+If incrementing and persisting the state counter fails for any reason, the signer MUST abort signing or switch to the stateless path.
 
 If correct state is not available for any reason, such as when restoring from a static backup, then a SHRINCS implementation MUST refuse to sign with the stateful path, and utilize only the stateless signing path.
 
@@ -3066,7 +3072,7 @@ The SHRINCS key generation function. Computes the secret and public keys from a 
 and the stateful tree `sf_structure`.
 
 - Inputs:
-  - `seed`: a 48-byte random seed. Must be sampled from a CSRNG.
+  - `seed`: a 48-byte random seed. MUST be sampled from a CSRNG.
   - `sf_structure`: a 2-byte FXMSS structure, with a shape byte followed by a depth byte.
     See [Tree Shapes](#tree-shapes) for the supported shapes and depths.
 - Output:
@@ -3077,10 +3083,10 @@ This function returns `Err(InvalidFxmssStructure())` for an unknown FXMSS shape,
 FXMSS tree depth above `BXMSS_MAX_DEPTH`, or a depth of zero (balanced or unbalanced).
 
 > [!WARNING]
-> The `sf_structure` argument, consisting of a shape byte followed by a depth byte `d`, must come
+> The `sf_structure` argument, consisting of a shape byte followed by a depth byte `d`, MUST come
 > from a trusted source or else be validated. If an adversary can control it, they may cause
 > key-generation to fail, or hang consuming compute resources. Computing the root of a balanced tree
-> of depth `d` requires `2**d` WOTS+C public-key generations, so implementations should reject a
+> of depth `d` requires `2**d` WOTS+C public-key generations, so implementations SHOULD reject a
 > depth they cannot afford to compute.
 
 ```py
@@ -3181,7 +3187,7 @@ def shrincs_sf_leaf_select(
 The SHRINCS signing function. Signs `message` and `ctx` with the serialized secret key
 `shrincs_seckey` on the stateful FXMSS path when `state_ctr` selects a usable leaf, or on the
 stateless SLH-DSA path otherwise.
-Verifiers must use `shrincs_verify` with the same `ctx`.
+Verifiers MUST use `shrincs_verify` with the same `ctx`.
 
 - Inputs:
   - `message`: a message of at most `2**61 - 384` bytes.
@@ -3201,16 +3207,16 @@ This function is used only by the signer.
 
 > [!WARNING]
 > The two-byte FXMSS tree structure encoded in `shrincs_seckey`, consisting of a shape byte followed
-> by a depth byte `d`, must come from a trusted source or else be validated. If an adversary can
+> by a depth byte `d`, MUST come from a trusted source or else be validated. If an adversary can
 > control it, they may cause signing to fail, or hang consuming compute resources. Computing the
 > authentication path for a balanced tree of depth `d` from scratch requires `(2**d) - 1` WOTS+C
-> public-key generations, so implementations should reject a depth they cannot afford to compute.
+> public-key generations, so implementations SHOULD reject a depth they cannot afford to compute.
 
 > [!CAUTION]
 > Using the same key to sign different `(message, ctx)` pairs with the same `state_ctr` is
-> a security vulnerability. The caller must follow [On Managing State](#on-managing-state).
+> a security vulnerability. The caller MUST follow [On Managing State](#on-managing-state).
 > If incrementing the last usable counter would exceed the signer's supported counter range,
-> the caller must durably record exhaustion before signing with that counter and pass `None`
+> the caller MUST durably record exhaustion before signing with that counter and pass `None`
 > on subsequent calls.
 
 ```py
@@ -3390,7 +3396,7 @@ While this edge case is technically possible to hit, it has such a low probabili
 See [the docs for `wots_c_grind_to_constant_sum`](#wots_c_grind_to_constant_sum) to see why.
 
 Still, as this python code is the official specification of SHRINCS, we must account for even extremely low-probability paths in the control flow of the algorithms.
-Real-world implementations may treat `shrincs_sign`, `fxmss_sign`, `wots_c_sign`, and `wots_c_grind_to_constant_sum` as infallible functions, provided all input invariants are satisfied.
+Real-world implementations MAY treat `shrincs_sign`, `fxmss_sign`, `wots_c_sign`, and `wots_c_grind_to_constant_sum` as infallible functions, provided all input invariants are satisfied.
 
 ## Usage Risks
 
@@ -3405,7 +3411,7 @@ Computation faults during stateful signing are less likely to enable forgeries.
 
 ### Unproven Properties
 
-Bitcoin users may be accustomed to the BUFF properties of Schnorr signatures, and must not depend on these same properties in SHRINCS, until and unless they are proven.
+Bitcoin users may be accustomed to the BUFF properties of Schnorr signatures, and MUST NOT depend on these same properties in SHRINCS, until and unless they are proven.
 We provide an instructive example of how dependence on unproven security properties can backfire.
 
 Consider a system which uses a signature as a proof of commitment to a mutually-exclusive choice: option A, or option B.
