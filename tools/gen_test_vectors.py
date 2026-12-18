@@ -521,11 +521,10 @@ def extra_context(fx: Fixture) -> InvalidSignatureVector:
 
 
 def incorrect_indicator(fx: Fixture) -> InvalidSignatureVector:
-  assert fx.path == 'stateful'
   mutated = bytearray(fx.sig)
   mutated[0] ^= 0x02
   return fx.mutation(
-    comment='Incorrect indicator byte (stateful)',
+    comment=f'Incorrect indicator byte ({fx.path})',
     signature=bytes(mutated),
   )
 
@@ -703,6 +702,7 @@ def generate_signatures_invalid_test_vectors() -> None:
       trailing_zero_byte(fx),
       trailing_random_bytes(fx),
       empty_signature(fx),
+      incorrect_indicator(fx),
       missing_context(fx),
       extra_context(fx),
     ]
@@ -710,7 +710,6 @@ def generate_signatures_invalid_test_vectors() -> None:
     # Stateful-only mutations
     if fx.path == 'stateful':
       vectors += [
-        incorrect_indicator(fx),
         incorrect_wots_c_counter(fx),
         invalid_wots_c_signature(fx),
         invalid_wots_c_constant_sum(fx),
