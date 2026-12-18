@@ -2349,6 +2349,8 @@ The `(shape, depth)` bytes must be populated in the `SF_WOTS_C_PRF` ADRS type to
 
 These algorithms are used only for the stateful FXMSS sub-scheme.
 
+The ancestor index `leaf_index >> level` is the integer quotient of `leaf_index` divided by `2**level`. Because `leaf_index` is a 32-bit unsigned integer, this quotient is zero for all levels at or above 32. Fixed-width implementations must preserve this result without shifting by the width of the operand or more.
+
 
 #### `fxmss_node(...)`
 
