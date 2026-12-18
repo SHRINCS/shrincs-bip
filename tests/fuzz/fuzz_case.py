@@ -48,15 +48,18 @@ def fuzz(cases: int) -> Callable:
   """
   Turn a test method taking `(self, rng, case)` into a fuzz test.
   `cases` is the number of generated cases, scaled by `SHRINCS_FUZZ_ITERS`.
-  Each case runs inside `subTest` labeled with its index and generator seed.
+  Each subtest reports the base seed, pass number, case within the pass and case seed.
   """
   def decorator(body: Callable) -> Callable:
     @wraps(body)
     def wrapper(self, *args: Any) -> None:
       test_seed = derive_seed(FUZZ_SEED, self.id())
-      for case in range(cases * FUZZ_ITERS):
-        case_seed = derive_seed(test_seed, f"case {case}")
-        with self.subTest(case=case, case_seed=hex(case_seed)):
-          body(self, random.Random(case_seed), case % cases)
+      for index in range(cases * FUZZ_ITERS):
+        # Derive seeds from the cumulative index, but report the case the test receives.
+        case_seed = derive_seed(test_seed, f"case {index}")
+        iteration, case = divmod(index, cases)
+        with self.subTest(seed=hex(FUZZ_SEED), iteration=iteration + 1,
+                          case=case, case_seed=hex(case_seed)):
+          body(self, random.Random(case_seed), case)
     return wrapper
   return decorator
