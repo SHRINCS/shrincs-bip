@@ -8,6 +8,7 @@ organized by category:
 - [`fuzz/`](./fuzz): generated data thrown at `shrincs_keygen`, `shrincs_sign`, `shrincs_verify`, and `base_2b` to see if and how they break. Each test is a `@fuzz(cases=N)` method whose body contains only input generation and assertions; the decorator, in [`fuzz/fuzz_case.py`](./fuzz/fuzz_case.py), provides a seeded RNG per case and labels every failure with its index and seed, so any break found is reproducible.
 
 The test suite depends only on the Python standard library.
+The [test workflow](../.github/workflows/tests.yml) runs the suite on Python 3.13. Use Python 3.13 to reproduce that environment locally.
 
 ## Running
 
