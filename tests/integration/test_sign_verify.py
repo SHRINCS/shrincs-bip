@@ -251,18 +251,19 @@ class StatefulSigningTest(unittest.TestCase):
     self.assertTrue(shrincs_verify(MESSAGE, patched_sig, b"", pk))
     self.assertTrue(shrincs_verify(MESSAGE, regular_sig, b"", pk))
 
-  # Use a UXMSS-255 key to cover signatures at deep authentication paths.
   def test_uxmss_signing_at_deep_depths(self):
-    sf_structure = bytes([FXMSS_SHAPE_UNBALANCED, 255])
-    keypair = shrincs_keygen(SEED1, sf_structure)
-    assert not isinstance(keypair, Err), keypair
-    sk, pk = keypair
-    for state_ctr in (63, 64, 127, 128, 144, 255):
-      with self.subTest(state_ctr=state_ctr):
-        sig = shrincs_sign(MESSAGE, b"", sk, state_ctr, None)
-        assert not isinstance(sig, Err), sig
-        self.assertEqual(len(sig), stateful_signature_size(sf_structure, state_ctr))
-        self.assertTrue(shrincs_verify(MESSAGE, sig, b"", pk))
+    # Exercise both leaves at depth 33 and deeper paths up to depth 255.
+    for tree_depth, counters in ((33, (31, 32, 33)), (255, (63, 64, 127, 128, 144, 255))):
+      sf_structure = bytes([FXMSS_SHAPE_UNBALANCED, tree_depth])
+      keypair = shrincs_keygen(SEED1, sf_structure)
+      assert not isinstance(keypair, Err), keypair
+      sk, pk = keypair
+      for state_ctr in counters:
+        with self.subTest(tree_depth=tree_depth, state_ctr=state_ctr):
+          sig = shrincs_sign(MESSAGE, b"", sk, state_ctr, None)
+          assert not isinstance(sig, Err), sig
+          self.assertEqual(len(sig), stateful_signature_size(sf_structure, state_ctr))
+          self.assertTrue(shrincs_verify(MESSAGE, sig, b"", pk))
 
   # Reference signer must refuse unrecognized shapes and invalid depth bytes.
   def test_stateful_signing_refuses_unsupported_structure(self):
