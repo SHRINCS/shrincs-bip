@@ -2807,6 +2807,22 @@ The final SLH-DSA signature consists of:
 
 <img src="img/slh-dsa-signature.svg" alt="SLH-DSA signature structure">
 
+<!--
+SLH-DSA signature (byte offsets, not to scale)
+
+0          16                   2256                    5776
+| R        | SIG_FORS           | SIG_HT                |
+
+SIG_FORS: [sk[0] | AUTH[0]] ... [sk[k-1] | AUTH[k-1]]
+          one private value and authentication path per FORS tree
+
+SIG_HT:   [XMSS[0]] [XMSS[1]] ... [XMSS[d-1]]
+          one XMSS signature per hypertree layer
+
+XMSS[i]:  [WOTS-TW signature | XMSS authentication path]
+           hash chain values   tree node hashes
+-->
+
 The following sections describe the algorithms used for SLH-DSA.
 
 
