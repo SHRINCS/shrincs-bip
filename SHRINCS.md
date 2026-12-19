@@ -870,9 +870,39 @@ Field widths are drawn proportional to their byte sizes, with byte offsets along
 
 <img src="img/adrs-stateless.svg" alt="Stateless ADRS types">
 
+<!--
+Stateless ADRS (22 bytes; byte ranges are half-open)
+
+  [0:1] layer | [1:9] tree_address | [9:10] type | [10:22] payload
+
+  Type  Name             [10:14]          [14:18]          [18:22]
+     0  SL_WOTS_TW_HASH   key pair index   chain index      hash index
+     1  SL_WOTS_TW_PK     key pair index   zero padding     zero padding
+     2  SL_XMSS_TREE      zero padding     tree height      tree index
+     3  SL_FORS_TREE      key pair index   tree height      tree index
+     4  SL_FORS_ROOTS     key pair index   zero padding     zero padding
+     5  SL_WOTS_TW_PRF    key pair index   chain index      zero padding
+     6  SL_FORS_PRF       key pair index   zero padding     tree index
+-->
+
 <sup>Stateless (`SL_*`) `ADRS` types, used along the SLH-DSA hypertree signing path.</sup>
 
 <img src="img/adrs-stateful.svg" alt="Stateful ADRS types">
+
+<!--
+Stateful ADRS (22 bytes; byte ranges are half-open)
+
+  [0:1] node_height | [1:9] node_index | [9:10] type | [10:22] payload
+
+  Type  Name             [10:14]          [14:18]          [18:22]
+    16  SF_WOTS_C_HASH    zero padding     chain index      hash index
+    17  SF_WOTS_C_PK      zero padding     zero padding     zero padding
+    18  SF_FXMSS_TREE     zero padding     zero padding     zero padding
+    21  SF_WOTS_C_PRF     see below        chain index      zero padding
+    22  SF_WOTS_C_GRIND   zero padding     zero padding     zero padding
+
+  Type 21: [10:12] structure | [12:14] zero padding
+-->
 
 <sup>Stateful (`SF_*`) `ADRS` types, used along the FXMSS signing path.</sup>
 
@@ -1298,6 +1328,20 @@ The verifier maps the message to those same integers as the signer did, and fini
 If the signer revealed the correct nodes, then the verifier will have recomputed the same hash chain tips that compose the signer's public key.
 
 <img src="img/wots-diagram-generic.svg" alt="Simplified WOTS example with four hash chains of length four">
+
+<!--
+Toy WOTS example: four chains, three hash steps per chain
+
+  Step     Chain 1       Chain 2       Chain 3       Chain 4
+    3      H^3(p1)*     H^3(p2)      H^3(p3)      H^3(p4)    public key
+    2      H^2(p1)      H^2(p2)      H^2(p3)      H^2(p4)*
+    1      H(p1)        H(p2)*       H(p3)        H(p4)
+    0      p1           p2           p3*          p4          secret key
+
+  Read each column upwards: H^j(p) is H applied j times to p.
+  Message digits (3, 1, 0, 2) select the starred signature elements:
+  (H^3(p1), H(p2), p3, H^2(p4)).
+-->
 
 <sup>This diagram illustrates a simplified example of WOTS, using 4 hash chains of length 4 to sign an 8-bit message.</sup>
 
@@ -2106,11 +2150,41 @@ This diagram shows a simplified example with three layers of XMSS trees with hei
 
 <img src="img/hypertree.svg" alt="Example of a three-layer hypertree of XMSS trees">
 
+<!--
+Toy hypertree: 3 layers, XMSS height 2 (4 leaves per tree)
+
+  Layer 2              [root tree: root is sl_root]
+                        /            |           |            \
+  Layer 1              .          [tree 1]       .             .
+                                  /  |  |  \
+  Layer 0                        .   . [tree 6] .
+                                           |
+                                    FORS public key
+
+  Brackets: trees generated for this signature; dots: unused trees.
+  Each upper active tree uses a selected leaf to sign the root of the
+  active tree below it. The selected leaf in layer 0 signs the FORS
+  public key. The unused branches below the other trees are omitted.
+-->
+
 A hypertree signature is simply a chain of `SPHX_LAYER_COUNT` XMSS signatures, starting from the bottom-layer which signs a given 16-byte message.
 Verification reconstructs each XMSS root in turn and uses it as the message for the next layer.
 The final root is compared with the stateless public root.
 
 <img src="img/hypertree-signature.svg" alt="Example of a hypertree signature">
+
+<!--
+Hypertree signature (ordered bottom layer first)
+
+  SIG_HT = SIG_XMSS[0] || SIG_XMSS[1] || ... || SIG_XMSS[d-1]
+
+  d = SPHX_LAYER_COUNT. Each SIG_XMSS contains, in order:
+    [ WOTS-TW signature              | XMSS authentication path ]
+    [ WOTS_TW_CHAIN_COUNT values     | SPHX_XMSS_HEIGHT nodes    ]
+    [ 16 * WOTS_TW_CHAIN_COUNT bytes | 16 * SPHX_XMSS_HEIGHT bytes ]
+
+  Total: 16 * d * (WOTS_TW_CHAIN_COUNT + SPHX_XMSS_HEIGHT) bytes.
+-->
 
 The following algorithms are used only for stateless hypertree signing and verification.
 
@@ -2562,6 +2636,24 @@ The verifier uses the preimages and merkle paths to recompute the roots of each 
 
 <img src="img/fors.svg" alt="Example of a toy FORS keypair">
 
+<!--
+Toy FORS example: k trees of height 2 (four leaves each)
+
+  FORS public key = H(root[0] || root[1] || ... || root[k-1])
+
+  Tree      Leaves 0   1   2   3    Selected index    Other path node
+    0              .   .   *   +          2            parent(0,1)
+    1              *   +   .   .          0            parent(2,3)
+   ...            ...                     ...          ...
+   k-1             +   *   .   .          1            parent(2,3)
+
+  * = selected leaf F(sk); + = sibling leaf in the authentication path.
+  . = a leaf whose secret is not revealed. Each pair in the signature
+  contains the selected preimage and the two path nodes for that tree.
+  The verifier hashes each revealed preimage, rebuilds its tree root
+  using the path, and hashes the resulting roots in tree order.
+-->
+
 <sup>This diagram illustrates a toy FORS keypair with Merkle trees of height 2. Each of the `k` 2-bit integers from the message selects one leaf in its tree.</sup>
 
 Each signature reveals one of the preimages in each merkle tree in the forest.
@@ -2807,6 +2899,22 @@ The final SLH-DSA signature consists of:
 
 <img src="img/slh-dsa-signature.svg" alt="SLH-DSA signature structure">
 
+<!--
+SLH-DSA signature (fields in serialization order)
+
+  Byte offsets within the SLH-DSA payload (excluding the SHRINCS type byte):
+  R: 0–15; SIG_FORS: 16–2255; SIG_HT: 2256–5775; end: 5776.
+
+  SIG      = R || SIG_FORS || SIG_HT
+  SIG_FORS = (sk[0] || AUTH[0]) || ... || (sk[k-1] || AUTH[k-1])
+  SIG_HT   = SIG_XMSS[0] || ... || SIG_XMSS[d-1]
+  SIG_XMSS = WOTS-TW signature || XMSS authentication path
+
+  R is the randomizer. Each FORS pair has a revealed private value
+  and its authentication path. The d XMSS signatures are ordered
+  from the bottom hypertree layer to the top.
+-->
+
 The following sections describe the algorithms used for SLH-DSA.
 
 
@@ -2986,6 +3094,17 @@ shrincs_seckey = sk_seed + sk_prf + pk_seed + sl_root + sf_structure + sf_root
 This encoding is chosen such that slicing off the last 18 bytes (`sf_structure + sf_root`) yields a valid secret key for the stateless component.
 
 <img src="./img/shrincs-keys.svg" alt="SHRINCS key structure">
+
+<!--
+SHRINCS public key (48 bytes)
+  [0:16] pk_seed | [16:32] sl_root | [32:48] sf_root
+  [0:32] is the stateless public key.
+
+SHRINCS secret key (82 bytes)
+  [0:16] sk_seed | [16:32] sk_prf | [32:48] pk_seed | [48:64] sl_root
+  [64:66] sf_structure | [66:82] sf_root
+  [0:64] is the stateless secret key.
+-->
 
 The secret key contains copies of `sl_root` and `sf_root`, which `shrincs_sign` and `shrincs_pubkey_from_seckey` use without recomputing them.
 A secret key used for signing MUST equal the output of `shrincs_keygen` for the seed `sk_seed + sk_prf + pk_seed` and the `sf_structure` it contains.
