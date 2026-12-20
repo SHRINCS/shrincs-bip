@@ -339,6 +339,7 @@ class LongMessageTest(unittest.TestCase):
 
     sig = shrincs_sign(LONG_MESSAGE, b"", sk, 0, None)
     assert not isinstance(sig, Err), sig
+    self.assertLess(len(sig), SHRINCS_SL_SIGNATURE_SIZE)
     self.assertTrue(shrincs_verify(LONG_MESSAGE, sig, b"", pk))
     self.assertFalse(shrincs_verify(flip_bit(LONG_MESSAGE, 0), sig, b"", pk))
     self.assertFalse(
