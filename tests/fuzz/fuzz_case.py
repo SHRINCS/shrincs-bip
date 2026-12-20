@@ -53,6 +53,8 @@ def fuzz(cases: int) -> Callable:
   def decorator(body: Callable) -> Callable:
     @wraps(body)
     def wrapper(self, *args: Any) -> None:
+      if FUZZ_ITERS < 1:
+        self.fail("SHRINCS_FUZZ_ITERS must be at least 1")
       test_seed = derive_seed(FUZZ_SEED, self.id())
       for index in range(cases * FUZZ_ITERS):
         # Derive seeds from the cumulative index, but report the case the test receives.
