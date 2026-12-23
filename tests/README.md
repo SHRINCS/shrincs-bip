@@ -42,10 +42,9 @@ make lint
 
 ## Fuzz knobs
 
-The fuzz tests are deterministic unless configured otherwise:
+`SHRINCS_FUZZ_SEED` sets the base seed (default `0x5eed`). `SHRINCS_FUZZ_ITERS` sets the number of passes (default `1`). In each pass, `@fuzz(cases=N)` calls the test with `case` from `0` to `N - 1`. Each pass uses fresh, reproducible random draws.
 
-- Each case draws from its own generator, seeded from `SHRINCS_FUZZ_SEED` (default `0x5eed`), the test id, and the case index. Failing cases are labeled with that index and seed, and reproduce two ways: re-run the test with the same `SHRINCS_FUZZ_SEED`, or drive the generation code directly with `random.Random(int(case_seed, 16))`.
-- `SHRINCS_FUZZ_ITERS`: multiplier for the number of generated cases in each `@fuzz(cases=N)` test (default `1`). Sweep tests set `cases` to the size of the set they enumerate, and each repeated pass re-randomizes the other inputs (the case index, not the random draw, selects the swept element).
+To replay a failure, run the same test ID with `SHRINCS_FUZZ_SEED` set to the reported `seed` and `SHRINCS_FUZZ_ITERS` set to the reported `iteration` (counting from 1). `random.Random(int(case_seed, 16))` reproduces the per-case draws. Shared fixtures such as the signing keys also depend on the base seed.
 
 ```sh
 SHRINCS_FUZZ_SEED=1234 SHRINCS_FUZZ_ITERS=5 make fuzz
