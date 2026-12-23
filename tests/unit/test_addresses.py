@@ -28,9 +28,9 @@ class AddressSerializationTest(unittest.TestCase):
   def assert_serializes_to(self, address: ConcreteAddress, address_type: int, payload: bytes) -> None:
     self.assertEqual(len(payload), 12)
     expected = (
-      address.height.to_bytes(1)
-      + address.index.to_bytes(8)
-      + address_type.to_bytes(1)
+      address.height.to_bytes(1, "big")
+      + address.index.to_bytes(8, "big")
+      + address_type.to_bytes(1, "big")
       + payload
     )
     self.assertEqual(address.serialize(), expected)
@@ -60,7 +60,7 @@ class AddressSerializationTest(unittest.TestCase):
           hash_index=hash_index,
         ),
         SL_WOTS_TW_HASH,
-        keypair_index.to_bytes(4) + chain_index.to_bytes(4) + hash_index.to_bytes(4),
+        keypair_index.to_bytes(4, "big") + chain_index.to_bytes(4, "big") + hash_index.to_bytes(4, "big"),
       ),
       (
         "WotsTwPrf",
@@ -71,19 +71,19 @@ class AddressSerializationTest(unittest.TestCase):
           chain_index=chain_index,
         ),
         SL_WOTS_TW_PRF,
-        keypair_index.to_bytes(4) + chain_index.to_bytes(4) + zero_word,
+        keypair_index.to_bytes(4, "big") + chain_index.to_bytes(4, "big") + zero_word,
       ),
       (
         "WotsTwPk",
         WotsTwPk(height=height, index=index, keypair_index=keypair_index),
         SL_WOTS_TW_PK,
-        keypair_index.to_bytes(4) + zero_word + zero_word,
+        keypair_index.to_bytes(4, "big") + zero_word + zero_word,
       ),
       (
         "XmssTree",
         XmssTree(height=height, index=index, tree_height=tree_height, tree_index=tree_index),
         SL_XMSS_TREE,
-        zero_word + tree_height.to_bytes(4) + tree_index.to_bytes(4),
+        zero_word + tree_height.to_bytes(4, "big") + tree_index.to_bytes(4, "big"),
       ),
       (
         "ForsTree",
@@ -95,25 +95,25 @@ class AddressSerializationTest(unittest.TestCase):
           tree_index=tree_index,
         ),
         SL_FORS_TREE,
-        keypair_index.to_bytes(4) + tree_height.to_bytes(4) + tree_index.to_bytes(4),
+        keypair_index.to_bytes(4, "big") + tree_height.to_bytes(4, "big") + tree_index.to_bytes(4, "big"),
       ),
       (
         "ForsRoots",
         ForsRoots(height=height, index=index, keypair_index=keypair_index),
         SL_FORS_ROOTS,
-        keypair_index.to_bytes(4) + zero_word + zero_word,
+        keypair_index.to_bytes(4, "big") + zero_word + zero_word,
       ),
       (
         "ForsPrf",
         ForsPrf(height=height, index=index, keypair_index=keypair_index, tree_index=tree_index),
         SL_FORS_PRF,
-        keypair_index.to_bytes(4) + zero_word + tree_index.to_bytes(4),
+        keypair_index.to_bytes(4, "big") + zero_word + tree_index.to_bytes(4, "big"),
       ),
       (
         "WotsCHash",
         WotsCHash(height=height, index=index, chain_index=chain_index, hash_index=hash_index),
         SF_WOTS_C_HASH,
-        zero_word + chain_index.to_bytes(4) + hash_index.to_bytes(4),
+        zero_word + chain_index.to_bytes(4, "big") + hash_index.to_bytes(4, "big"),
       ),
       (
         "WotsCPrf (balanced)",
@@ -125,7 +125,7 @@ class AddressSerializationTest(unittest.TestCase):
           chain_index=chain_index,
         ),
         SF_WOTS_C_PRF,
-        bytes([FXMSS_SHAPE_BALANCED, 0x92]) + bytes(2) + chain_index.to_bytes(4) + zero_word,
+        bytes([FXMSS_SHAPE_BALANCED, 0x92]) + bytes(2) + chain_index.to_bytes(4, "big") + zero_word,
       ),
       (
         "WotsCPrf (unbalanced)",
@@ -137,7 +137,7 @@ class AddressSerializationTest(unittest.TestCase):
           chain_index=chain_index,
         ),
         SF_WOTS_C_PRF,
-        bytes([FXMSS_SHAPE_UNBALANCED, 0x93]) + bytes(2) + chain_index.to_bytes(4) + zero_word,
+        bytes([FXMSS_SHAPE_UNBALANCED, 0x93]) + bytes(2) + chain_index.to_bytes(4, "big") + zero_word,
       ),
       (
         "WotsCPrf (custom shape)",
@@ -149,7 +149,7 @@ class AddressSerializationTest(unittest.TestCase):
           chain_index=chain_index,
         ),
         SF_WOTS_C_PRF,
-        bytes([0xC2, 0x94]) + bytes(2) + chain_index.to_bytes(4) + zero_word,
+        bytes([0xC2, 0x94]) + bytes(2) + chain_index.to_bytes(4, "big") + zero_word,
       ),
       (
         "WotsCPk",
