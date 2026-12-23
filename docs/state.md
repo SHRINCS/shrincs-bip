@@ -73,6 +73,7 @@ The hardware wallet must then update its commitment in non-volatile storage with
 
 Let's say we sign with the third key and use state `5`.
 The host provides the counter and its Merkle proof to the hardware wallet.
+The hardware wallet must check the proof at the position of the signing key, or the host could prove the counter of a different key.
 The proof contains the right sibling counter `1` and the left subtree hash `y = H(1, 3)`, computed by the host:
 
 ```
@@ -84,7 +85,7 @@ The proof contains the right sibling counter `1` and the left subtree hash `y = 
         5   1
 ```
 
-Using the counter and its proof, the hardware wallet can increment the state counter from `5` to `6` and recompute the root. The device does not need the full set of state counters.
+The hardware wallet can increment the state counter from `5` to `6` and recompute the root using only the counter and its merkle proof - The rest of the state counters in the tree are not needed.
 
 ```
       o
@@ -105,7 +106,7 @@ From the device's POV:
 
 - Given the leaf values `5` and `1`, compute `x = H(5, 1)` and `x' = H(6, 1)`.
 - When the next sibling arrives (here, the left subtree hash `y = H(1, 3)`), update `x = H(y, x)` and `x' = H(y, x')`.
-  - Repeat for each remaining level, placing the sibling on the correct side of each hash input. Only `x` and `x'` need to be kept between levels.
+  - Repeat for each remaining level. Only `x` and `x'` need to be kept between levels.
 - Check that `x` matches the stored commitment. If it does, store `x'` as the new commitment before signing with state counter `5`.
 
 This approach requires more round trips between the host and device, but needs very little working memory.
