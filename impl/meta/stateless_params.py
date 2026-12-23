@@ -205,8 +205,7 @@ class StatelessParameterSet:
       + sha256_compressions(32)                              # PRF_msg_sl HMAC outer
       + self.k * fors_tree_gen                               # FORS trees
       + sha256_compressions(22 + self.k * 16)                # combining FORS roots
-      + (self.d - 1) * (xmss_sign_avg + xmss_verify_avg)     # intermediate layers
-      + xmss_sign_avg                            # top layer: omit the unused root reconstruction
+      + self.d * (xmss_sign_avg + xmss_verify_avg)           # hypertree layers
     )
 
     # Generating the stateless root tree of 2**xmss_height XMSS leaves.
