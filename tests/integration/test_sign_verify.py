@@ -212,6 +212,8 @@ class StatefulSigningTest(unittest.TestCase):
             assert not isinstance(sig, Err), sig
             self.assertTrue(shrincs_verify(MESSAGE, sig, b"", pk))
             self.assertEqual(len(sig), stateful_signature_size(sf_structure, state_ctr))
+            # The stateful path ignores opt_rand.
+            self.assertEqual(shrincs_sign(MESSAGE, b"", sk, state_ctr, b"\x01" * 16), sig)
 
         # Exceeding the stateful budget automatically returns a stateless sig.
         with self.subTest(state_ctr=signature_count):
