@@ -374,6 +374,12 @@ class ContextBindingTest(unittest.TestCase):
     self.assertFalse(shrincs_verify(MESSAGE, sig, b"", pk))
     self.assertFalse(shrincs_verify(MESSAGE, sig, b"ctx-two", pk))
 
+    # The longest valid context is accepted.
+    max_ctx = bytes(255)
+    sig = shrincs_sign(MESSAGE, max_ctx, sk, state_ctr, None)
+    assert not isinstance(sig, Err), sig
+    self.assertTrue(shrincs_verify(MESSAGE, sig, max_ctx, pk))
+
   def test_stateful_signature_is_bound_to_context(self):
     self.assert_context_binding(0)
 
