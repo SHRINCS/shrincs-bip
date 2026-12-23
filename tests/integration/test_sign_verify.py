@@ -257,7 +257,7 @@ class StatefulSigningTest(unittest.TestCase):
     keypair = shrincs_keygen(SEED1, sf_structure)
     assert not isinstance(keypair, Err), keypair
     sk, pk = keypair
-    for state_ctr in (63, 64, 127, 128, 144, 255):
+    for state_ctr in (31, 32, 63, 64, 127, 128, 144, 255):
       with self.subTest(state_ctr=state_ctr):
         sig = shrincs_sign(MESSAGE, b"", sk, state_ctr, None)
         assert not isinstance(sig, Err), sig
