@@ -40,3 +40,23 @@ class PerformanceTest(unittest.TestCase):
           keys = shrincs.shrincs_keygen(seed, bytes([shape, depth]))
         self.assertNotIsInstance(keys, shrincs.Err)
         self.assertEqual(counter.compressions, expected)
+
+  def test_stateful_verify_compressions(self) -> None:
+    message = bytes(32)
+    cases = (
+      # shape, tree depth, state counter, leaf depth
+      (shrincs.FXMSS_SHAPE_BALANCED, 5, 0, 5),
+      (shrincs.FXMSS_SHAPE_UNBALANCED, 255, 0, 1),
+      (shrincs.FXMSS_SHAPE_UNBALANCED, 255, 255, 255),
+    )
+    for shape, tree_depth, state_ctr, leaf_depth in cases:
+      with self.subTest(shape=shape, leaf_depth=leaf_depth):
+        keys = shrincs.shrincs_keygen(bytes(range(48)), bytes([shape, tree_depth]))
+        assert not isinstance(keys, shrincs.Err), keys
+        sk, pk = keys
+        sig = shrincs.shrincs_sign(message, b"", sk, state_ctr, None)
+        assert not isinstance(sig, shrincs.Err), sig
+        counter = CountingSha256(pk[:16])
+        with patch.object(shrincs, "sha256", counter):
+          self.assertTrue(shrincs.shrincs_verify(message, sig, b"", pk))
+        self.assertEqual(counter.compressions, meta.STATEFUL.verify_compressions(leaf_depth))
