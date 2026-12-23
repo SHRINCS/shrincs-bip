@@ -149,8 +149,8 @@ class StatefulParameterSet:
       + sha256_compressions(16 + 9 + ctx_msg_size) # PRF_msg_sf HMAC inner
       + sha256_compressions(32)                    # PRF_msg_sf HMAC outer
       + self.expected_grinding_attempts()          # grinding
-      + self.constant_sum()                        # WOTS+C checksum chains
-      + self.chain_count()                         # WOTS+C message chains
+      + self.constant_sum()                        # WOTS+C chain steps (F calls)
+      + self.chain_count()                         # one PRF call per WOTS+C chain
       + depth * self.wots_keygen_cost()            # regenerating other leaves
       + depth * (depth - 1) / (2 * (depth + 1))    # merkle nodes (averaged over all leaves)
     )
@@ -169,8 +169,8 @@ class StatefulParameterSet:
       + sha256_compressions(16 + 9 + ctx_msg_size) # PRF_msg_sf HMAC inner
       + sha256_compressions(32)                    # PRF_msg_sf HMAC outer
       + self.expected_grinding_attempts()          # grinding
-      + self.constant_sum()                        # WOTS+C checksum chains
-      + self.chain_count()                         # WOTS+C message chains
+      + self.constant_sum()                        # WOTS+C chain steps (F calls)
+      + self.chain_count()                         # one PRF call per WOTS+C chain
       + (2**depth - 1) * self.wots_keygen_cost()   # regenerating other leaves
       + 2**depth - 1 - depth                       # merkle nodes
     )
