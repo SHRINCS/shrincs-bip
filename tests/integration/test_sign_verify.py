@@ -429,6 +429,13 @@ class TamperRejectionTest(unittest.TestCase):
             shrincs_verify(MESSAGE, sig, b"", flip_bit(self.pk, index))
           )
 
+  # Bytes after a valid public key must not be ignored.
+  def test_extended_pubkey_rejected(self):
+    for kind, sig in self.signatures():
+      for suffix in (b"\x00", self.pk):
+        with self.subTest(kind=kind, suffix_length=len(suffix)):
+          self.assertFalse(shrincs_verify(MESSAGE, sig, b"", self.pk + suffix))
+
   def test_tampered_message_rejected(self):
     for kind, sig in self.signatures():
       for index in (0, len(MESSAGE) - 1):
