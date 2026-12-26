@@ -3,3 +3,6 @@ __pycache__
 SHRINCS.new.md
 vectors/*.csv
 /bips
+/build
+/dist
+*.egg-info

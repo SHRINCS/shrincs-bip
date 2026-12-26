@@ -1,0 +1,20 @@
+[build-system]
+requires = ["setuptools>=77"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "shrincs"
+version = "0.2.0"
+description = "Reference implementation of SHRINCS (BIP 363), for test vectors and as an executable specification"
+readme = "README.md"
+license = "CC0-1.0 OR MIT"
+requires-python = ">=3.11"
+dependencies = []
+
+[project.urls]
+Specification = "https://github.com/SHRINCS/shrincs-bip/blob/main/SHRINCS.md"
+Repository = "https://github.com/SHRINCS/shrincs-bip"
+
+[tool.setuptools]
+package-dir = { "" = "impl" }
+py-modules = ["shrincs"]
