@@ -275,7 +275,7 @@ This specification does not define a dedicated hybrid signature scheme for the f
   It therefore does not introduce an entirely new family of cryptographic assumptions.
 
 The limited additional benefits of a dedicated combiner do not justify its complexity.
-Applications that want to hedge against state reuse, implementation flaws, or other failures affecting SHRINCS MAY combine it with another signature scheme through concatenation or composition.
+Applications that want to hedge against state reuse, implementation flaws, or other failures affecting SHRINCS can combine it with another signature scheme through concatenation or composition.
 
 ### Why NIST security category 1?
 
@@ -466,7 +466,7 @@ We show formulas for how these are computed, using the integer operations define
 |`FXMSS_SIGNATURE_SIZE_MIN`| <!-- CONST START FXMSS_SIGNATURE_SIZE_MIN -->530<!-- CONST END FXMSS_SIGNATURE_SIZE_MIN --> | `2 + WOTS_C_CHAINS_SIZE + 16` | The minimum byte size of an FXMSS signature. |
 |`FXMSS_SIGNATURE_SIZE_MAX`| <!-- CONST START FXMSS_SIGNATURE_SIZE_MAX -->4594<!-- CONST END FXMSS_SIGNATURE_SIZE_MAX --> | `2 + WOTS_C_CHAINS_SIZE + 16 * FXMSS_HEIGHT` | The maximum byte size of an FXMSS signature. |
 |`SHRINCS_SF_SIGNATURE_SIZE_MIN`| <!-- CONST START SHRINCS_SF_SIGNATURE_SIZE_MIN -->548<!-- CONST END SHRINCS_SF_SIGNATURE_SIZE_MIN --> | `1 + 16 + 1 + FXMSS_SIGNATURE_SIZE_MIN` | The minimum byte size of a stateful SHRINCS signature: an indicator byte, a randomizer, a leaf index, and an FXMSS signature. |
-|`SHRINCS_SF_SIGNATURE_SIZE_MAX`| <!-- CONST START SHRINCS_SF_SIGNATURE_SIZE_MAX -->4615<!-- CONST END SHRINCS_SF_SIGNATURE_SIZE_MAX --> | `1 + 16 + ceildiv(FXMSS_INDEX_BITS, 8) + FXMSS_SIGNATURE_SIZE_MAX` | The maximum byte size of a stateful SHRINCS signature. MUST stay below `SHRINCS_SL_SIGNATURE_SIZE`, so that the two signature shapes remain distinguishable by length. |
+|`SHRINCS_SF_SIGNATURE_SIZE_MAX`| <!-- CONST START SHRINCS_SF_SIGNATURE_SIZE_MAX -->4615<!-- CONST END SHRINCS_SF_SIGNATURE_SIZE_MAX --> | `1 + 16 + ceildiv(FXMSS_INDEX_BITS, 8) + FXMSS_SIGNATURE_SIZE_MAX` | The maximum byte size of a stateful SHRINCS signature. This is smaller than `SHRINCS_SL_SIGNATURE_SIZE`, so that the two signature shapes remain distinguishable by length. |
 
 #### Stateless Constants
 
@@ -518,15 +518,15 @@ A function signature states the size of each value it takes and returns, in the 
 They are inert in the implementation, and the sizes they state are requirements on any implementation.
 
 - `Bytes[n]` is a byte string of exactly `n` bytes.
-  `n` MAY be an arithmetic expression over the constants this document defines, evaluated for the parameter set in force, as in `Bytes[2 + WOTS_C_CHAINS_SIZE]`.
+  `n` may be an arithmetic expression over the constants this document defines, evaluated for the parameter set in force, as in `Bytes[2 + WOTS_C_CHAINS_SIZE]`.
 - `Bytes[a:b]` is a byte string of at least `a` and at most `b` bytes.
   Both bounds are inclusive, unlike a Python slice.
-  Either MAY be omitted: `Bytes[a:]` is at least `a` bytes, and `Bytes[:b]` at most `b`.
+  Either bound may be omitted: `Bytes[a:]` is at least `a` bytes, and `Bytes[:b]` at most `b`.
 - A bare `bytes` is bounded only by its callers.
 - `UInt8`, `UInt16`, `UInt32` and `UInt64` are integers in the ranges `[0, 2**8)`, `[0, 2**16)`, `[0, 2**32)` and `[0, 2**64)` respectively, serialized as described in [Utilities](#utilities).
   A bare `int` is an integer of unbounded width, and no value in this specification is negative.
 - `Array[T, n]` is a sequence of exactly `n` values of type `T`.
-  `n` MAY be an arithmetic expression over the constants this document defines, as it may in `Bytes[n]`.
+  `n` may be an arithmetic expression over the constants this document defines, as it may in `Bytes[n]`.
 - `list[T]` is a sequence of values of type `T`, as many of them as the paragraph beneath the signature states.
 - `tuple[...]` is a fixed group of values of the given types, in that order, returned by the functions which produce more than one.
   Each element is written into the field its caller gives it, so the group has no size of its own.
@@ -1263,14 +1263,14 @@ This accounts for two intentional differences from `H_msg_sl`:
 - `PRF_msg_sl` MAY be replaced with an XOF such as MGF1-SHA-256 or SHAKE256, from which the caller can sample multiple randomizers for the purposes of grinding to implement hypertree pruning[^pruning] more efficiently.
   For security, the XOF itself MUST provide the required security guarantees of a PRF, and the XOF MUST absorb at least the same inputs as `PRF_msg_sl`.
 - `F(...)` is the most performance-critical hash function to optimize, as it dominates the runtime of signing, keygen, and verification.
-- The padded `pk_seed` SHOULD be absorbed into a SHA-256 midstate which is cached and reused.
+- The padded `pk_seed` should be absorbed into a SHA-256 midstate which is cached and reused.
   **This doubles performance.**
 - These tweakable hash functions often handle secret inputs like `sk_seed`, so signer implementations SHOULD be free of control flows which branch and leak side-channel information based on potentially-secret data.
   Sensitive inputs SHOULD NOT be copied around in memory.
   If they are copied, sensitive data MUST be securely erased or overwritten when computations are complete.
 - Many of these hash functions are invoked on independent data, and so can be run in parallel.
-  Platforms with access to vectorized (SIMD) instruction sets on x86[^simd_x86] or ARM[^simd_arm] CPUs MAY utilize them to parallelize SHA-256[^sha256x8] to improve performance significantly: a factor of 4 or more in some cases.
-- Implementors MAY use SHA2 hardware acceleration[^sha_ni], though this is best used to accelerate verification, not signing or keygen[^sha_ni_bench].
+  Platforms with access to vectorized (SIMD) instruction sets on x86[^simd_x86] or ARM[^simd_arm] CPUs may utilize them to parallelize SHA-256[^sha256x8] to improve performance significantly: a factor of 4 or more in some cases.
+- Implementors can use SHA2 hardware acceleration[^sha_ni], though this is best used to accelerate verification, not signing or keygen[^sha_ni_bench].
 
 
 ### WOTS Schemes
@@ -1913,7 +1913,7 @@ Their tree structures differ: XMSS (stateless path) is always a perfectly balanc
 In XMSS (stateless path), merkle trees are always perfectly balanced, and always have a fixed height `SPHX_XMSS_HEIGHT`.
 This matches the XMSS tree structure specified in FIPS-205.
 
-In FXMSS (stateful path), merkle trees can be balanced or unbalanced, and the WOTS+C leaf keys MAY be placed up to `FXMSS_HEIGHT` layers deep.
+In FXMSS (stateful path), merkle trees can be balanced or unbalanced, and the WOTS+C leaf keys can be placed up to `FXMSS_HEIGHT` layers deep.
 This permits more flexible constructions.
 
 Notably for security, XMSS is always used as part of the SPHINCS (SLH-DSA) framework to sign trusted messages generated by the signer, while FXMSS is used as a standalone scheme and so may sign untrusted messages.
