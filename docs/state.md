@@ -8,7 +8,7 @@ Many of the principles and techniques we use here extend to other use-cases wher
 ## Problems
 
 As a reminder, SHRINCS has a stateful signing component which uses FXMSS.
-Each SHRINCS key MUST track an accompanying *state counter* that is the number of signatures previously issued by that key.
+Each SHRINCS key MUST track an accompanying *state counter* that is the number of stateful signing attempts made by that key.
 The counter or a record of exhaustion is stored in a persistent, durable, rollback-resistant and tamper-proof storage medium.
 The cryptographic interface of SHRINCS signer detailed in [the reference implementation](../impl/shrincs.py) does not provide any concrete state storage or management solution.
 This complexity is instead offloaded to the caller, which in the case of Bitcoin, would be wallet and SDK developers.
@@ -215,4 +215,4 @@ More elegant compression algorithms can be optimized specifically to compress UX
 ## Footnotes
 
 [^authenc]: If hiding is not a required property, a symmetric signature (e.g. HMAC) suffices to authenticate the state.
-[^why_254]: A UXMSS-254 key has a signature budget of 255. A 1-byte state counter can hold 256 possible values, with one state per signature, and a final state to record exhaustion. A UXMSS-255 tree would offer a 256th signature, but its exhausted state could no longer be represented in 8 bits.
+[^why_254]: A UXMSS-254 key has a signature budget of 255. A 1-byte state counter can hold 256 possible values, with one state per signing attempt, and a final state to record exhaustion. A UXMSS-255 tree would offer a 256th signature, but its exhausted state could no longer be represented in 8 bits.

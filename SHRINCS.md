@@ -3028,8 +3028,8 @@ A SHRINCS secret key needs its accompanying state to use the high-efficiency sta
 Every SHRINCS key has a fixed number of stateful signature slots which allow the signer to use compact WOTS+C signatures via the FXMSS (stateful) signing path.
 As previously discussed in [the section on WOTS](#wots-schemes), reusing a one-time signature keypair within FXMSS to sign distinct messages will break the security of the scheme and permit forgeries.
 To avoid using the same WOTS+C keypair more than once, signers using FXMSS MUST track a single integer, called the _state counter._
-This counter tracks the number of signatures previously issued by the keypair.
-It increments once for every stateful FXMSS signature created, and _MUST NOT decrement._
+This counter tracks the number of stateful signing attempts made by the keypair.
+It increments once for every stateful signing attempt, and _MUST NOT decrement._
 When signing, the SHRINCS stateful signing algorithm chooses which WOTS+C leaf to use based on the state counter and the FXMSS tree structure.
 Signers MAY restrict the tree depths and counter range they support. The last usable counter is determined by both the tree and the signer's supported counter range.
 
@@ -3147,8 +3147,8 @@ next WOTS+C leaf for the given `sf_structure` and `state_ctr`.
 
 - Inputs:
   - `sf_structure`: a valid 2-byte FXMSS structure, with a supported shape and depth.
-  - `state_ctr`: a 64-bit unsigned integer, the number of stateful signatures the keypair has
-    previously issued, or `None`.
+  - `state_ctr`: a 64-bit unsigned integer, the number of stateful signing attempts made by the
+    keypair, or `None`.
 - Outputs:
   - a 32-bit unsigned integer, the left-to-right index of the next WOTS+C leaf in the FXMSS tree.
   - an 8-bit unsigned integer, equal to `FXMSS_HEIGHT` minus the depth of the next WOTS+C leaf.
@@ -3200,8 +3200,8 @@ Verifiers MUST use `shrincs_verify` with the same `ctx`.
   - `ctx`: a candidate context. Any length over 255 bytes is not a valid context, and returns
     `Err(ContextTooLong())`.
   - `shrincs_seckey`: an 82-byte SHRINCS secret key.
-  - `state_ctr`: a 64-bit unsigned integer, the number of stateful signatures the keypair has
-    previously issued, or `None` to sign statelessly.
+  - `state_ctr`: a 64-bit unsigned integer, the number of stateful signing attempts made by the
+    keypair, or `None` to sign statelessly.
   - `opt_rand`: 16 bytes of additional randomness, or `None` for deterministic SLH-DSA signing.
     The stateful path ignores this argument.
 - Output:

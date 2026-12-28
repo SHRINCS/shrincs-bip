@@ -1755,8 +1755,8 @@ def shrincs_sf_leaf_select(
 
   - Inputs:
     - `sf_structure`: a valid 2-byte FXMSS structure, with a supported shape and depth.
-    - `state_ctr`: a 64-bit unsigned integer, the number of stateful signatures the keypair has
-      previously issued, or `None`.
+    - `state_ctr`: a 64-bit unsigned integer, the number of stateful signing attempts made by the
+      keypair, or `None`.
   - Outputs:
     - a 32-bit unsigned integer, the left-to-right index of the next WOTS+C leaf in the FXMSS tree.
     - an 8-bit unsigned integer, equal to `FXMSS_HEIGHT` minus the depth of the next WOTS+C leaf.
@@ -1810,8 +1810,8 @@ def shrincs_sign(
     - `ctx`: a candidate context. Any length over 255 bytes is not a valid context, and returns
       `Err(ContextTooLong())`.
     - `shrincs_seckey`: an 82-byte SHRINCS secret key.
-    - `state_ctr`: a 64-bit unsigned integer, the number of stateful signatures the keypair has
-      previously issued, or `None` to sign statelessly.
+    - `state_ctr`: a 64-bit unsigned integer, the number of stateful signing attempts made by the
+      keypair, or `None` to sign statelessly.
     - `opt_rand`: 16 bytes of additional randomness, or `None` for deterministic SLH-DSA signing.
       The stateful path ignores this argument.
   - Output:
