@@ -3039,7 +3039,7 @@ Implementors are advised to avoid dangerous state management practices which lea
 - State counters MUST NOT be backed up and restored by any mechanism.
 - State counters MUST NOT live in unprotected storage (e.g. shared memory, a user-accessible folder, etc).
 - State counters MUST NOT be exported and imported into other software.
-- Implementations MUST NOT allow concurrent stateful signing (concurrent stateless signing is acceptable).
+- Implementations MUST NOT allow concurrent stateful signing by the same keypair (concurrent stateless signing is acceptable).
 - If the next counter is within the signer's supported counter range, signers MUST increment the state counter in persistent storage _before_ computing an FXMSS signature.
 - If incrementing the last usable counter would exceed that range, signers MUST record exhaustion in persistent storage _before_ signing with that counter. Subsequent calls MUST pass `None` to use the stateless path.
 
