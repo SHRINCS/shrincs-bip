@@ -149,6 +149,38 @@ SIGNATURES_VALID_TEST_VEC_INPUTS = [
     opt_rand=None
   ),
 
+  # UXMSS depth 16, 16th leaf: index 1 at depth 16 (2-byte leaf index)
+  SignVectorInput(
+    message=b"hello",
+    ctx=b"",
+    seckey=unhexlify(
+      b"a5168735b5fce7b379ea2c37b9add196" +
+      b"8593dccb29d4b8ed7ef5a7c3d0fc8936" +
+      b"956a036306eb40b0bcbdea1c231f06dd" +
+      b"12678dc5ca6068279d30a9869c93a3cf" +
+      b"0010" +
+      b"1d75d4056e1b539f452b79dbd2933095"
+    ),
+    state_ctr=15,
+    opt_rand=None
+  ),
+
+  # UXMSS depth 24, 24th leaf: index 1 at depth 24 (3-byte leaf index)
+  SignVectorInput(
+    message=b"hello",
+    ctx=b"",
+    seckey=unhexlify(
+      b"4ec9d3975d5d958f0e8af96fd9568648" +
+      b"6c07da7b749bc1e84c139a747ced089f" +
+      b"3dd54d1e7c70724be6be1d642de7045e" +
+      b"3a2ca876d31a1c16d34efbc6028620ff" +
+      b"0018" +
+      b"1a19eddb9336bebeaf641782787d5028"
+    ),
+    state_ctr=23,
+    opt_rand=None
+  ),
+
   # UXMSS depth 32, 31st leaf: index 1 at depth 31
   SignVectorInput(
     message=b"hello",
