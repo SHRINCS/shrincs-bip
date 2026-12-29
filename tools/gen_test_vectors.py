@@ -1,6 +1,10 @@
 from typing import NamedTuple, Optional
 from unittest.mock import patch
 from impl import shrincs
+from impl.shrincs import (
+  Bytes, Result, FXMSS_SIGNATURE_SIZE_MIN, FXMSS_SIGNATURE_SIZE_MAX, to_bytes,
+  ceildiv
+)
 from binascii import hexlify, unhexlify
 import csv
 import os
@@ -626,7 +630,7 @@ def incorrect_indicator(fx: Fixture) -> InvalidSignatureVector:
 def incorrect_wots_c_counter(fx: Fixture) -> InvalidSignatureVector:
   assert fx.path == 'stateful'
   leaf_depth = shrincs.FXMSS_HEIGHT - fx.sig[0]
-  leaf_index_size = shrincs.ceildiv(min(leaf_depth, shrincs.FXMSS_INDEX_BITS), 8)
+  leaf_index_size = ceildiv(min(leaf_depth, shrincs.FXMSS_INDEX_BITS), 8)
   counter_offset = 1 + 16 + leaf_index_size
   counter = (int.from_bytes(fx.sig[counter_offset:counter_offset + 2]) + 1) & 0xFFFF
   mutated = bytearray(fx.sig)
@@ -723,7 +727,7 @@ def invalid_fxmss_node_index(fx: Fixture) -> InvalidSignatureVector:
   """
   assert fx.path == 'stateful'
   leaf_depth = shrincs.FXMSS_HEIGHT - fx.sig[0]
-  leaf_index_size = shrincs.ceildiv(min(leaf_depth, shrincs.FXMSS_INDEX_BITS), 8)
+  leaf_index_size = ceildiv(min(leaf_depth, shrincs.FXMSS_INDEX_BITS), 8)
   index_offset = 17
 
   if leaf_depth < shrincs.FXMSS_INDEX_BITS and leaf_depth % 8 != 0:
@@ -744,7 +748,7 @@ def invalid_fxmss_node_index(fx: Fixture) -> InvalidSignatureVector:
 def wots_node_flip(fx: Fixture) -> InvalidSignatureVector:
   if fx.path == 'stateful':
     leaf_depth = shrincs.FXMSS_HEIGHT - fx.sig[0]
-    leaf_index_size = shrincs.ceildiv(min(leaf_depth, shrincs.FXMSS_INDEX_BITS), 8)
+    leaf_index_size = ceildiv(min(leaf_depth, shrincs.FXMSS_INDEX_BITS), 8)
     node_offset = 1 + 16 + leaf_index_size + 2
   else:
     node_offset = 1 + 16 + shrincs.FORS_SIGNATURE_SIZE
@@ -752,6 +756,90 @@ def wots_node_flip(fx: Fixture) -> InvalidSignatureVector:
   return fx.mutation(
     comment=f'Bit flipped in the first WOTS node ({fx.path})',
     signature=flip_bit(fx.sig, 8 * node_offset),
+  )
+
+
+def fxmss_sign_unsafe(
+    message_digest: Bytes[32],
+    sk_seed: Bytes[16],
+    leaf_index: shrincs.UInt32,
+    leaf_height: shrincs.UInt8,
+    pk_seed: Bytes[16],
+    tree_shape: shrincs.UInt8,
+    tree_depth: shrincs.UInt8,
+) -> Result[Bytes[FXMSS_SIGNATURE_SIZE_MIN:FXMSS_SIGNATURE_SIZE_MAX], shrincs.WotsCGrindExhausted]:
+  """
+  Sign a WOTS+C leaf at an arbitrary leaf index and append deterministic
+  stand-in authentication nodes. The authentication nodes are not derived
+  from a real FXMSS tree; `fxmss_pubkey_from_sig` folds them into a root
+  for the given leaf index.
+  """
+  leaf_depth = shrincs.FXMSS_HEIGHT - leaf_height
+  sig = shrincs.wots_c_sign(
+    message_digest, sk_seed, pk_seed, leaf_height, leaf_index, tree_shape, tree_depth
+  )
+  if isinstance(sig, shrincs.Err):
+    return sig # practically impossible
+
+  # Auth path can be stubbed, does not affect the verifier.
+  return sig + shrincs.zeros(16 * leaf_depth)
+
+
+## Standalone invalid test vectors ##
+
+def invalid_fxmss_node_index_vector(depth: int) -> InvalidSignatureVector:
+  if depth >= shrincs.FXMSS_INDEX_BITS or depth % 8 == 0:
+    raise ValueError(f'no out-of-range leaf index fits the encoding width at depth {depth}')
+  leaf_height = shrincs.FXMSS_HEIGHT - depth
+  leaf_index = 2 ** depth
+  tree_shape = shrincs.FXMSS_SHAPE_BALANCED
+  sk_seed = unhexlify(b'000102030405060708090a0b0c0d0e0f')
+  pk_seed = unhexlify(b'101112131415161718191a1b1c1d1e1f')
+  sl_root = unhexlify(b'202122232425262728292a2b2c2d2e2f')
+  randomizer = unhexlify(b'303132333435363738393a3b3c3d3e3f')
+  dummy_digest = unhexlify(
+    b'404142434445464748494a4b4c4d4e4f' + b'505152535455565758595a5b5c5d5e5f'
+  )
+  message = b'hello'
+  ctx = b''
+
+  # Recover sf_root from a dummy signature first.
+  # The recovered WOTS+C public key is independent of the digest,
+  # and the auth path is all zeros, so this root is stable across
+  # the two signing passes.
+  dummy_signature = fxmss_sign_unsafe(
+    dummy_digest, sk_seed, leaf_index, leaf_height, pk_seed, tree_shape, depth
+  )
+  if isinstance(dummy_signature, shrincs.Err):
+    raise ValueError(f'signing failed for invalid FXMSS node index at depth {depth}: {dummy_signature.error!r}')
+  sf_root = shrincs.fxmss_pubkey_from_sig(leaf_index, leaf_height, dummy_signature, dummy_digest, pk_seed)
+  if sf_root is None:
+    raise ValueError(f'could not recover root for invalid FXMSS node index at depth {depth}')
+  bound_message = to_bytes(0, 1) + to_bytes(len(ctx), 1) + ctx + sl_root + message
+  message_digest = shrincs.H_msg_sf(randomizer, pk_seed, sf_root, leaf_height, leaf_index, bound_message)
+
+  # Re-sign for the digest bound to the recovered sf_root.
+  fxmss_signature = fxmss_sign_unsafe(
+    message_digest, sk_seed, leaf_index, leaf_height, pk_seed, tree_shape, depth
+  )
+  if isinstance(fxmss_signature, shrincs.Err):
+    raise ValueError(f'signing failed for invalid FXMSS node index at depth {depth}: {fxmss_signature.error!r}')
+  if shrincs.fxmss_pubkey_from_sig(leaf_index, leaf_height, fxmss_signature, message_digest, pk_seed) != sf_root:
+    raise ValueError(f'recovered root mismatch for invalid FXMSS node index at depth {depth}')
+
+  leaf_index_size = ceildiv(min(depth, shrincs.FXMSS_INDEX_BITS), 8)
+  signature = (
+    to_bytes(leaf_height, 1) + randomizer
+    + to_bytes(leaf_index, leaf_index_size) + fxmss_signature
+  )
+  return InvalidSignatureVector(
+    comment=f'Invalid FXMSS leaf index {leaf_index} at depth {depth} (stateful)',
+    pubkey=pk_seed + sl_root + sf_root,
+    message=message,
+    ctx=ctx,
+    opt_rand=None,
+    state_ctr=None,
+    signature=signature,
   )
 
 
@@ -796,6 +884,10 @@ def generate_signatures_invalid_test_vectors() -> None:
       ]
 
     vectors.append(wrong_pubkey(fx))
+
+  vectors += [
+    invalid_fxmss_node_index_vector(depth) for depth in [1, 7, 9, 15, 17, 31]
+  ]
 
   for vec in vectors:
     if shrincs.shrincs_verify(vec.message, vec.signature, vec.ctx, vec.pubkey):
