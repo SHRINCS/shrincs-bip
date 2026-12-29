@@ -32,3 +32,22 @@ jobs:
           make bip-shrincs
           test -s bips/bip-0363.md
           test -s bips/bip-0363/impl/shrincs.py
+
+  build:
+    runs-on: ubuntu-latest
+    # The oldest Python that pyproject.toml supports.
+    container: python:3.11-slim
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - name: Build the sdist and wheel
+        run: |
+          python3 -m pip install build
+          python3 -m build
+      - name: Install the wheel outside the checkout and import it
+        working-directory: /tmp
+        run: |
+          python3 -m venv venv
+          venv/bin/pip install "$GITHUB_WORKSPACE"/dist/*.whl
+          venv/bin/python -c 'import shrincs'
