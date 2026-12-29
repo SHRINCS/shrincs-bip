@@ -478,6 +478,13 @@ def empty_pubkey(fx: Fixture) -> InvalidSignatureVector:
   )
 
 
+def pubkey_trailing_byte(fx: Fixture) -> InvalidSignatureVector:
+  return fx.mutation(
+    comment=f'Pubkey longer than 48 bytes ({fx.path})',
+    pubkey=fx.pubkey + b'\x00',
+  )
+
+
 def pk_seed_flip(fx: Fixture) -> InvalidSignatureVector:
   """Flip a bit inside the pk_seed portion of the public key."""
   return fx.mutation(
@@ -759,6 +766,7 @@ def generate_signatures_invalid_test_vectors() -> None:
       sl_root_flip(fx),
       sf_root_flip(fx),
       empty_pubkey(fx),
+      pubkey_trailing_byte(fx),
       pk_seed_flip(fx),
       randomizer_flip(fx),
       signature_body_flip(fx),
