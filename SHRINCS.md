@@ -533,7 +533,7 @@ They are inert in the implementation, and the sizes they state are requirements 
   For signatures, the indicator byte tells the reader which.
 - `Optional[T]` is either a value of type `T` or `None`.
 - `Result[T, E]` is either a bare value of type `T` or `Err(error)` with an error of type `E`.
-  The errors `ContextTooLong`, `InvalidFxmssStructure` and `WotsCGrindExhausted` carry no fields.
+  The errors `InvalidFxmssStructure`, `InvalidStateCounter` and `WotsCGrindExhausted` carry no fields.
 - `bool` is true or false.
 
 These sizes are normative.
@@ -545,7 +545,7 @@ Like the annotated types, these preconditions are normative.
 They express bounds and relationships between inputs, such as an index fitting a tree height or a signature length matching a leaf depth.
 Callers MUST ensure that these bounds hold before invoking the function.
 A range stated for an output is normative in the same way, and callers MAY rely on it.
-When the inputs of `shrincs_keygen`, `shrincs_sign` and `shrincs_verify` meet their annotated types, no entry assertion in this specification fails.
+When the inputs of `shrincs_keygen`, `shrincs_sign_sf`, `shrincs_sign_sl` and `shrincs_verify` meet their annotated types, no entry assertion in this specification fails.
 An implementation therefore does not need to check them at run time.
 
 ### Utilities
@@ -2245,8 +2245,8 @@ The two shapes are identified by their respective constants.
 | ... | 2...255 | Reserved. |
 
 We leave open the possibility to define new shape flags for new XMSS tree structures, but we encourage signers to utilize the recommended shapes wherever possible, for the sake of security and anonymity.
-The reference signing code rejects keys with reserved shape flags on both signing paths.
-Verification is agnostic to the tree shape.
+The reference stateful signing code rejects keys with reserved shape flags.
+Stateless signing does not inspect the tree structure, and verification is agnostic to the tree shape.
 
 The following sections describe the usage properties of the two shapes, and we let the variable `depth` represent the depth byte as a parameter of the shape.
 
@@ -2348,7 +2348,7 @@ The `(shape, depth)` bytes MUST be populated in the `SF_WOTS_C_PRF` ADRS type to
 - BXMSS depths above `BXMSS_MAX_DEPTH` are invalid. Generating a tree at a supported depth can still be impractical.
 - A tree of depth 0 has no stateful signatures, whatever its shape.
   Its root is the only position a WOTS+C leaf could occupy, and a signature made there carries no authentication path, so it falls below `FXMSS_SIGNATURE_SIZE_MIN` and every verifier rejects it.
-  Signers MUST NOT use a depth-zero tree; `shrincs_keygen` and `shrincs_sign` both return `Err(InvalidFxmssStructure())` for a BXMSS or UXMSS tree of depth zero.
+  Signers MUST NOT use a depth-zero tree; `shrincs_keygen` and `shrincs_sign_sf` both return `Err(InvalidFxmssStructure())` for a BXMSS or UXMSS tree of depth zero.
   The signature counts given for each shape above therefore apply only from depth 1 upwards.
 - Custom shapes MAY assign arbitrary meaning to the `depth` byte, so `depth == 0` for custom shapes does not necessarily mean the structure generates a depth-zero FXMSS tree.
 - Implementations MUST treat imported SHRINCS secret keys (including the shape and depth bytes) as untrusted data, and MUST re-derive and verify `sf_root` and `sl_root` before using the key.
@@ -2992,7 +2992,7 @@ This encoding is chosen such that slicing off the last 18 bytes (`sf_structure +
 
 <img src="./img/shrincs-keys.svg" alt="SHRINCS key structure">
 
-The secret key contains copies of `sl_root` and `sf_root`, which `shrincs_sign` and `shrincs_pubkey_from_seckey` use without recomputing them.
+The secret key contains copies of `sl_root` and `sf_root`, which `shrincs_sign_sf`, `shrincs_sign_sl` and `shrincs_pubkey_from_seckey` use without recomputing them.
 A secret key used for signing MUST equal the output of `shrincs_keygen` for the seed `sk_seed + sk_prf + pk_seed` and the `sf_structure` it contains.
 Implementations MUST ensure that a secret key is not modified, accidentally or maliciously, between key-generation and signing.
 In particular, an implementation that imports a secret key MUST check that it equals the output of `shrincs_keygen` for that seed and `sf_structure`.
@@ -3012,8 +3012,8 @@ The requirement to recompute and compare keys on import applies unchanged.
 
 #### Contexts
 
-The high-level `shrincs_sign` and `shrincs_verify` functions accept a context parameter `ctx`, which restricts signature validity to within a specific use-case, protocol, or other such zone of specificity.
-Signatures created by `shrincs_sign` when given a certain `ctx` are invalid if verified using `shrincs_verify` with any other context value.
+The high-level `shrincs_sign_sf`, `shrincs_sign_sl` and `shrincs_verify` functions accept a context parameter `ctx`, which restricts signature validity to within a specific use-case, protocol, or other such zone of specificity.
+Signatures created by either signing function when given a certain `ctx` are invalid if verified using `shrincs_verify` with any other context value.
 Typically `ctx` is set to some hard-coded constant value, to prevent misuse.
 For example, if a signer creates a signature with `ctx = b"bitcoin-tx"`, this signature cannot be replayed with `ctx = b"auth-challenge"`.
 
@@ -3038,7 +3038,7 @@ Implementors are advised to avoid dangerous state management practices which lea
 - State counters MUST NOT be exported and imported into other software.
 - Implementations MUST NOT allow concurrent stateful signing by the same keypair (concurrent stateless signing is acceptable).
 - If the next counter is within the signer's supported counter range, signers MUST increment the state counter in persistent storage _before_ computing an FXMSS signature.
-- If incrementing the last usable counter would exceed that range, signers MUST record exhaustion in persistent storage _before_ signing with that counter. Subsequent calls MUST pass `None` to use the stateless path.
+- If incrementing the last usable counter would exceed that range, signers MUST record exhaustion in persistent storage _before_ signing with that counter. Subsequent calls MUST use `shrincs_sign_sl` to sign statelessly.
 
 Implementations MUST ensure that a state counter is not modified, accidentally or maliciously, other than by the updates specified in this section.
 Signers MUST store state counters only in durable, persistent, rollback-resistant storage, except where secondary media are used for redundancy purposes.
@@ -3051,7 +3051,7 @@ For more guidance on state management solutions, see [`state.md`](./docs/state.m
 #### Maximum Message Length
 
 Every message SHRINCS hashes is bounded in length, because it is ultimately absorbed by SHA-256, which accepts at most `2**61 - 1` bytes.
-`shrincs_sign` and `shrincs_verify` cap `message` at `2**61 - 384` bytes.
+`shrincs_sign_sf`, `shrincs_sign_sl` and `shrincs_verify` cap `message` at `2**61 - 384` bytes.
 This cap is set by the longest prefix a message can sit behind.
 On the stateless path it reaches the innermost hash behind `98` bytes of fixed prefixes (the 64-byte HMAC block, the 16-byte `opt_rand`, the 2-byte SLH-DSA message prefix, and the 16-byte `sf_root`); on the stateful path, behind `107` (the 64-byte HMAC block, the 16-byte `pk_seed`, the 9-byte leaf position, the 2-byte binding prefix, and the 16-byte `sl_root`), which is the longer of the two.
 The caller's `ctx` is prepended on either path, adding up to a further 255 bytes, so the longest prefix any message sits behind is `362`.
@@ -3145,29 +3145,26 @@ next WOTS+C leaf for the given `sf_structure` and `state_ctr`.
 - Inputs:
   - `sf_structure`: a valid 2-byte FXMSS structure, with a supported shape and depth.
   - `state_ctr`: a 64-bit unsigned integer, the number of stateful signing attempts made by the
-    keypair, or `None`.
+    keypair.
 - Outputs:
   - a 32-bit unsigned integer, the left-to-right index of the next WOTS+C leaf in the FXMSS tree.
   - an 8-bit unsigned integer, equal to `FXMSS_HEIGHT` minus the depth of the next WOTS+C leaf.
 
-Returns `None` if `state_ctr` is `None`, or if it is at least the number of WOTS+C leaves in the
-FXMSS tree (as defined by its structure). A depth-zero tree has no usable leaf; both
-`shrincs_keygen` and `shrincs_sign` reject a depth-zero structure outright.
+Returns `None` if `state_ctr` is at least the number of WOTS+C leaves in the FXMSS tree (as
+defined by its structure). A depth-zero tree has no usable leaf; both `shrincs_keygen` and
+`shrincs_sign_sf` reject a depth-zero structure outright.
 
 This function is only used in the stateful path, and only by the signer.
 
 ```py
 def shrincs_sf_leaf_select(
-    sf_structure: Bytes[2], state_ctr: Optional[UInt64]
+    sf_structure: Bytes[2], state_ctr: UInt64
 ) -> Optional[tuple[UInt32, UInt8]]:
   tree_shape, tree_depth = sf_structure
 
   assert tree_shape == FXMSS_SHAPE_UNBALANCED or tree_shape == FXMSS_SHAPE_BALANCED
   assert tree_shape != FXMSS_SHAPE_BALANCED or tree_depth <= BXMSS_MAX_DEPTH
   assert tree_depth != 0
-
-  if state_ctr is None:
-    return None
 
   if tree_shape == FXMSS_SHAPE_UNBALANCED:
     if state_ctr == tree_depth:
@@ -3184,29 +3181,25 @@ def shrincs_sf_leaf_select(
 <!-- DOC END shrincs_sf_leaf_select -->
 
 
-#### `shrincs_sign(...)`
+#### `shrincs_sign_sf(...)`
 
-<!-- DOC START shrincs_sign -->
-The SHRINCS signing function. Signs `message` and `ctx` with the serialized secret key
-`shrincs_seckey` on the stateful FXMSS path when `state_ctr` selects a usable leaf, or on the
-stateless SLH-DSA path otherwise.
+<!-- DOC START shrincs_sign_sf -->
+The SHRINCS stateful signing function. Signs `message` and `ctx` with the serialized secret key
+`shrincs_seckey` on the stateful FXMSS path, selecting the WOTS+C leaf with `state_ctr`.
 Verifiers MUST use `shrincs_verify` with the same `ctx`.
 
 - Inputs:
   - `message`: a message of at most `2**61 - 384` bytes.
-  - `ctx`: a candidate context. Any length over 255 bytes is not a valid context, and returns
-    `Err(ContextTooLong())`.
+  - `ctx`: a context of at most 255 bytes.
   - `shrincs_seckey`: an 82-byte SHRINCS secret key.
   - `state_ctr`: a 64-bit unsigned integer, the number of stateful signing attempts made by the
-    keypair, or `None` to sign statelessly.
-  - `opt_rand`: 16 bytes of additional randomness, or `None` for deterministic SLH-DSA signing.
-    The stateful path ignores this argument.
+    keypair. It MUST be a valid counter for the FXMSS tree structure encoded in `shrincs_seckey`.
 - Output:
-  - a `SHRINCS_SL_SIGNATURE_SIZE`-byte stateless signature, or a stateful signature of at least
-    `SHRINCS_SF_SIGNATURE_SIZE_MIN` bytes and at most `SHRINCS_SF_SIGNATURE_SIZE_MAX` bytes,
-    or `Err(ContextTooLong())` or `Err(InvalidFxmssStructure())` or `Err(WotsCGrindExhausted())`.
+  - a stateful signature of at least `SHRINCS_SF_SIGNATURE_SIZE_MIN` bytes and at most
+    `SHRINCS_SF_SIGNATURE_SIZE_MAX` bytes, or `Err(InvalidFxmssStructure())` or
+    `Err(InvalidStateCounter())` or `Err(WotsCGrindExhausted())`.
 
-This function is used only by the signer.
+This function is only used in the stateful path, and only by the signer.
 
 > [!WARNING]
 > The two-byte FXMSS tree structure encoded in `shrincs_seckey`, consisting of a shape byte followed
@@ -3219,24 +3212,19 @@ This function is used only by the signer.
 > Using the same key to sign different `(message, ctx)` pairs with the same `state_ctr` is
 > a security vulnerability. The caller MUST follow [On Managing State](#on-managing-state).
 > If incrementing the last usable counter would exceed the signer's supported counter range,
-> the caller MUST durably record exhaustion before signing with that counter and pass `None`
-> on subsequent calls.
+> the caller MUST durably record exhaustion before signing with that counter and use
+> `shrincs_sign_sl` on subsequent calls.
 
 ```py
-def shrincs_sign(
+def shrincs_sign_sf(
     message: Bytes[:2**61 - 384],
-    ctx: bytes,
+    ctx: Bytes[:255],
     shrincs_seckey: Bytes[82],
-    state_ctr: Optional[UInt64],
-    opt_rand: Optional[Bytes[16]],
+    state_ctr: UInt64,
 ) -> Result[
-    Union[Bytes[SHRINCS_SL_SIGNATURE_SIZE],
-          Bytes[SHRINCS_SF_SIGNATURE_SIZE_MIN:SHRINCS_SF_SIGNATURE_SIZE_MAX]],
-    Union[ContextTooLong, InvalidFxmssStructure, WotsCGrindExhausted],
+    Bytes[SHRINCS_SF_SIGNATURE_SIZE_MIN:SHRINCS_SF_SIGNATURE_SIZE_MAX],
+    Union[InvalidFxmssStructure, InvalidStateCounter, WotsCGrindExhausted],
 ]:
-  if len(ctx) > 255:
-    return Err(ContextTooLong())
-
   sk_seed      = shrincs_seckey[0:16]
   sk_prf       = shrincs_seckey[16:32]
   pk_seed      = shrincs_seckey[32:48]
@@ -3253,13 +3241,9 @@ def shrincs_sign(
     return Err(InvalidFxmssStructure())
 
   leaf_position = shrincs_sf_leaf_select(sf_structure, state_ctr)
-
-  # Stateless signing path.
   if leaf_position is None:
-    # Bind the stateless signature to the stateful keypair.
-    return to_bytes(FXMSS_HEIGHT, 1) + slh_dsa_sign(sf_root + message, ctx, sk_seed, sk_prf, pk_seed, sl_root, opt_rand)
+    return Err(InvalidStateCounter())
 
-  # Stateful signing path.
   leaf_index, leaf_height = leaf_position
 
   # Bind the stateful signature to the stateless keypair and context in the
@@ -3284,10 +3268,45 @@ def shrincs_sign(
 
   return to_bytes(leaf_height, 1) + R + leaf_index_bytes + fxmss_signature
 ```
-<!-- DOC END shrincs_sign -->
+<!-- DOC END shrincs_sign_sf -->
 
 > [!NOTE]
 > [The `Err(WotsCGrindExhausted())` control path can typically be ignored in real-world implementations](#on-signing-fallibility).
+
+#### `shrincs_sign_sl(...)`
+
+<!-- DOC START shrincs_sign_sl -->
+The SHRINCS stateless signing function. Signs `message` and `ctx` with the serialized secret key
+`shrincs_seckey` on the stateless SLH-DSA path. Verifiers MUST use `shrincs_verify` with the
+same `ctx`.
+
+- Inputs:
+  - `message`: a message of at most `2**61 - 384` bytes.
+  - `ctx`: a context of at most 255 bytes.
+  - `shrincs_seckey`: an 82-byte SHRINCS secret key.
+  - `opt_rand`: 16 bytes of additional randomness, or `None` for deterministic SLH-DSA signing.
+- Output:
+  - a `SHRINCS_SL_SIGNATURE_SIZE`-byte stateless signature.
+
+This function is only used in the stateless path, and only by the signer.
+
+```py
+def shrincs_sign_sl(
+    message: Bytes[:2**61 - 384],
+    ctx: Bytes[:255],
+    shrincs_seckey: Bytes[82],
+    opt_rand: Optional[Bytes[16]],
+) -> Bytes[SHRINCS_SL_SIGNATURE_SIZE]:
+  sk_seed = shrincs_seckey[0:16]
+  sk_prf  = shrincs_seckey[16:32]
+  pk_seed = shrincs_seckey[32:48]
+  sl_root = shrincs_seckey[48:64]
+  sf_root = shrincs_seckey[66:82]
+
+  # Bind the stateless signature to the stateful keypair.
+  return to_bytes(FXMSS_HEIGHT, 1) + slh_dsa_sign(sf_root + message, ctx, sk_seed, sk_prf, pk_seed, sl_root, opt_rand)
+```
+<!-- DOC END shrincs_sign_sl -->
 
 #### `shrincs_verify(...)`
 
@@ -3390,16 +3409,17 @@ def shrincs_verify(
 
 ## On Signing Fallibility
 
-`shrincs_sign` returns `Err(ContextTooLong())` if `ctx` is longer than 255 bytes, as SLH-DSA signing returns an error for such a context.
-`shrincs_sign` returns `Err(InvalidFxmssStructure())` if the secret key encodes an unknown FXMSS shape, a depth of zero, or a balanced depth above `BXMSS_MAX_DEPTH`.
-With a supported structure, the stateful signer can return `Err(WotsCGrindExhausted())` when `wots_c_grind_to_constant_sum` exhausts its attempts.
-This failure propagates through `wots_c_sign` and `fxmss_sign` to `shrincs_sign`.
+`shrincs_sign_sf` returns `Err(InvalidFxmssStructure())` if the secret key encodes an unknown FXMSS shape, a depth of zero, or a balanced depth above `BXMSS_MAX_DEPTH`.
+`shrincs_sign_sf` returns `Err(InvalidStateCounter())` if `state_ctr` does not select a usable WOTS+C leaf in the FXMSS tree defined by the secret key's structure.
+With a supported structure and a valid state counter, the stateful signer can return `Err(WotsCGrindExhausted())` when `wots_c_grind_to_constant_sum` exhausts its attempts.
+This failure propagates through `wots_c_sign` and `fxmss_sign` to `shrincs_sign_sf`.
+`shrincs_sign_sl` is infallible: for valid inputs it always returns a stateless signature.
 
 While this edge case is technically possible to hit, it has such a low probability due to the parameters we use that it is essentially impossible in our universe.
 See [the docs for `wots_c_grind_to_constant_sum`](#wots_c_grind_to_constant_sum) to see why.
 
 Still, as this python code is the official specification of SHRINCS, we must account for even extremely low-probability paths in the control flow of the algorithms.
-Real-world implementations MAY treat `shrincs_sign`, `fxmss_sign`, `wots_c_sign`, and `wots_c_grind_to_constant_sum` as infallible functions, provided all input invariants are satisfied.
+Real-world implementations MAY treat `shrincs_sign_sf`, `fxmss_sign`, `wots_c_sign`, and `wots_c_grind_to_constant_sum` as infallible functions, provided all input invariants are satisfied.
 
 ## Usage Risks
 
@@ -3407,7 +3427,7 @@ Real-world implementations MAY treat `shrincs_sign`, `fxmss_sign`, `wots_c_sign`
 
 As in SLH-DSA, a computation fault during stateless signing can cause a WOTS-TW key in the hypertree to sign two different values, which can enable forgeries.[^grafting][^sphincs-faults]
 A signature produced under such a fault can still pass verification, so verifying a signature before releasing it does not detect the fault.
-Passing random `opt_rand` to `shrincs_sign` does not prevent this either.
+Passing random `opt_rand` to `shrincs_sign_sl` does not prevent this either.
 Implementations on hardware where faults are a concern MUST use fault countermeasures, such as computing intermediate XMSS roots twice and comparing the results, or comparing them against cached copies.
 
 Computation faults during stateful signing are less likely to enable forgeries.
@@ -3441,7 +3461,7 @@ Comprehensive test vectors covering every algorithm are still TODO; they are req
 > [!WARNING]
 > The implementation is for demonstration purposes only and not to be used in production environments.
 > It exists to generate test vectors and to serve as an executable specification to write independent implementations against.
-> It does not sample or protect secret key material, and it performs no state management at all: `shrincs_sign` takes the state counter as a caller-supplied argument and does nothing to prevent the same counter being used twice.
+> It does not sample or protect secret key material, and it performs no state management at all: `shrincs_sign_sf` takes the state counter as a caller-supplied argument and does nothing to prevent the same counter being used twice.
 > See [On Managing State](#on-managing-state) for the rules a real implementation must enforce.
 
 

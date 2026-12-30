@@ -5,7 +5,7 @@ from typing import Any, get_args, get_type_hints
 
 from impl.shrincs import (
   LEN, UINT, SHRINCS_SL_SIGNATURE_SIZE, SPHX_SIGNATURE_SIZE,
-  shrincs_sign, wots_tw_chain_iter, wots_c_chain_iter,
+  shrincs_sign_sl, wots_tw_chain_iter, wots_c_chain_iter,
 )
 
 
@@ -32,20 +32,20 @@ class ChainIteratorAnnotationTest(unittest.TestCase):
 
 
 class SignReturnAnnotationTest(unittest.TestCase):
-  def test_sign_can_return_stateless_sized_signature(self):
-    return_annotation = get_type_hints(shrincs_sign, include_extras=True)["return"]
+  def test_stateless_sign_returns_stateless_sized_signature(self):
+    return_annotation = get_type_hints(shrincs_sign_sl, include_extras=True)["return"]
     lengths = find_metadata(return_annotation, LEN)
     self.assertTrue(
       any(length.size == SHRINCS_SL_SIGNATURE_SIZE for length in lengths),
-      "shrincs_sign must be able to return a SHRINCS_SL_SIGNATURE_SIZE-byte signature",
+      "shrincs_sign_sl must return a SHRINCS_SL_SIGNATURE_SIZE-byte signature",
     )
 
-  def test_sign_cannot_return_bare_sphincs_signature(self):
-    return_annotation = get_type_hints(shrincs_sign, include_extras=True)["return"]
+  def test_stateless_sign_cannot_return_bare_sphincs_signature(self):
+    return_annotation = get_type_hints(shrincs_sign_sl, include_extras=True)["return"]
     lengths = find_metadata(return_annotation, LEN)
     self.assertFalse(
       any(length.size == SPHX_SIGNATURE_SIZE for length in lengths),
-      "shrincs_sign must not return a bare SPHX_SIGNATURE_SIZE-byte signature "
+      "shrincs_sign_sl must not return a bare SPHX_SIGNATURE_SIZE-byte signature "
       "(the SHRINCS stateless signature carries an indicator byte)",
     )
 

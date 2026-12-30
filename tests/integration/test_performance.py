@@ -54,7 +54,7 @@ class PerformanceTest(unittest.TestCase):
         keys = shrincs.shrincs_keygen(bytes(range(48)), bytes([shape, tree_depth]))
         assert not isinstance(keys, shrincs.Err), keys
         sk, pk = keys
-        sig = shrincs.shrincs_sign(message, b"", sk, state_ctr, None)
+        sig = shrincs.shrincs_sign_sf(message, b"", sk, state_ctr)
         assert not isinstance(sig, shrincs.Err), sig
         counter = CountingSha256(pk[:16])
         with patch.object(shrincs, "sha256", counter):

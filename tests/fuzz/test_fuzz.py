@@ -1,7 +1,7 @@
 # Fuzz tests for the SHRINCS top-level API.
 #
-# Generated data is thrown at `shrincs_keygen`, `shrincs_sign`, and
-# `shrincs_verify` to see if and how they break.
+# Generated data is thrown at `shrincs_keygen`, `shrincs_sign_sf`,
+# `shrincs_sign_sl`, and `shrincs_verify` to see if and how they break.
 #
 # The decorator (`tests/fuzz/fuzz_case.py`) handles the per-case seeded
 # generators. Case loop count can be scaled by setting the env var
@@ -64,10 +64,9 @@ class FuzzVerifyTest(unittest.TestCase):
     keypair = shrincs.shrincs_keygen(b"\xf0" * 48, bytes([shrincs.FXMSS_SHAPE_UNBALANCED, 3]))
     assert not isinstance(keypair, shrincs.Err), keypair
     sk, pk = keypair
-    stateful_signature = shrincs.shrincs_sign(MESSAGE, b"", sk, 0, None)
-    stateless_signature = shrincs.shrincs_sign(MESSAGE, b"", sk, None, None)
+    stateful_signature = shrincs.shrincs_sign_sf(MESSAGE, b"", sk, 0)
+    stateless_signature = shrincs.shrincs_sign_sl(MESSAGE, b"", sk, None)
     assert not isinstance(stateful_signature, shrincs.Err), stateful_signature
-    assert not isinstance(stateless_signature, shrincs.Err), stateless_signature
     cls.pk = pk
     cls.sf_sig = stateful_signature
     cls.sl_sig = stateless_signature
@@ -193,33 +192,31 @@ class FuzzSignTest(unittest.TestCase):
   def test_sign_with_random_state_counter_always_verifies(self, rng, case):
     sk, pk, capacity = self.keys[case % len(self.keys)]
     state_ctr = rng.randrange(capacity)
-    opt_rand = rng.choice([None, rand_bytes(rng, 16)])
-    sig = shrincs.shrincs_sign(MESSAGE, b"", sk, state_ctr, opt_rand)
+    sig = shrincs.shrincs_sign_sf(MESSAGE, b"", sk, state_ctr)
     assert not isinstance(sig, shrincs.Err), sig
     self.assertNotEqual(sig[0], shrincs.FXMSS_HEIGHT) # must be stateful sig
     self.assertTrue(shrincs.shrincs_verify(MESSAGE, sig, b"", pk))
 
-  # Counters beyond the tree's capacity, on either tree shape, must fall back
-  # to the stateless path.
+  # Stateless signing must verify for any choice of opt_rand.
   @fuzz(cases=13)
-  def test_sign_beyond_capacity_falls_back_to_stateless(self, rng, case):
-    sk, pk, capacity = self.keys[case % len(self.keys)]
-    state_ctr = rng.choice([None, rng.randrange(capacity, 2**64)])
-    sig = shrincs.shrincs_sign(MESSAGE, b"", sk, state_ctr, None)
-    assert not isinstance(sig, shrincs.Err), sig
+  def test_stateless_sign_with_random_opt_rand_always_verifies(self, rng, case):
+    sk, pk, _ = self.keys[case % len(self.keys)]
+    opt_rand = rand_bytes(rng, 16)
+    sig = shrincs.shrincs_sign_sl(MESSAGE, b"", sk, opt_rand)
     self.assertEqual(sig[0], shrincs.FXMSS_HEIGHT) # must be stateless sig
+    self.assertEqual(len(sig), shrincs.SHRINCS_SL_SIGNATURE_SIZE)
     self.assertTrue(shrincs.shrincs_verify(MESSAGE, sig, b"", pk))
 
-  # A context over 255 bytes must fail on both signing paths, not raise.
+  # Counters beyond the tree's capacity, on either tree shape, must be
+  # rejected by the stateful signer.
   @fuzz(cases=13)
-  def test_sign_oversized_random_ctx_fails(self, rng, case):
-    sk, _, _ = self.keys[case % len(self.keys)]
-    ctx = rand_bytes(rng, rng.randrange(256, 4 * 256))
-    for state_ctr in (0, None):
-      self.assertEqual(
-        shrincs.shrincs_sign(MESSAGE, ctx, sk, state_ctr, None),
-        shrincs.Err(shrincs.ContextTooLong()),
-      )
+  def test_sign_beyond_capacity_is_rejected(self, rng, case):
+    sk, _, capacity = self.keys[case % len(self.keys)]
+    state_ctr = rng.randrange(capacity, 2**64)
+    self.assertEqual(
+      shrincs.shrincs_sign_sf(MESSAGE, b"", sk, state_ctr),
+      shrincs.Err(shrincs.InvalidStateCounter()),
+    )
 
 
 if __name__ == "__main__":

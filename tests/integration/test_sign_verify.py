@@ -1,16 +1,15 @@
 # Integration tests for the highest-level SHRINCS APIs.
 
 import unittest
-from typing import Optional
 from unittest.mock import patch
 
 from impl import meta
 from impl.shrincs import (
   BXMSS_MAX_DEPTH, Err, FXMSS_HEIGHT, FXMSS_SHAPE_BALANCED, FXMSS_SHAPE_UNBALANCED,
-  InvalidFxmssStructure, Result,
+  InvalidFxmssStructure, InvalidStateCounter, Result,
   SHRINCS_SL_SIGNATURE_SIZE, WotsCGrindExhausted, shrincs_keygen,
-  shrincs_pubkey_from_seckey, shrincs_sign, shrincs_sf_leaf_select, shrincs_verify,
-  wots_c_grind_to_constant_sum, wots_c_map_digest,
+  shrincs_pubkey_from_seckey, shrincs_sign_sf, shrincs_sign_sl, shrincs_sf_leaf_select,
+  shrincs_verify, wots_c_grind_to_constant_sum, wots_c_map_digest,
 )
 
 
@@ -149,11 +148,8 @@ class ExclusiveOwnershipTest(unittest.TestCase):
     self.assertEqual(pk_a[16:32], pk_b[16:32])    # same stateless root
     self.assertNotEqual(pk_a[32:48], pk_b[32:48]) # different stateful root
 
-    sl_sig_a = shrincs_sign(MESSAGE, b"", sk_a, None, None)
-    assert not isinstance(sl_sig_a, Err), sl_sig_a
-
-    sl_sig_b = shrincs_sign(MESSAGE, b"", sk_b, None, None)
-    assert not isinstance(sl_sig_b, Err), sl_sig_b
+    sl_sig_a = shrincs_sign_sl(MESSAGE, b"", sk_a, None)
+    sl_sig_b = shrincs_sign_sl(MESSAGE, b"", sk_b, None)
 
     # Correct pubkeys
     self.assertTrue(shrincs_verify(MESSAGE, sl_sig_a, b"", pk_a))
@@ -171,11 +167,10 @@ class ExclusiveOwnershipTest(unittest.TestCase):
     assert not isinstance(keypair, Err), keypair
     sk, pk = keypair
 
-    sf_sig = shrincs_sign(MESSAGE, b"", sk, 0, None)
+    sf_sig = shrincs_sign_sf(MESSAGE, b"", sk, 0)
     assert not isinstance(sf_sig, Err), sf_sig
 
-    sl_sig = shrincs_sign(MESSAGE, b"", sk, None, None)
-    assert not isinstance(sl_sig, Err), sl_sig
+    sl_sig = shrincs_sign_sl(MESSAGE, b"", sk, None)
 
     # Correct pubkey
     self.assertTrue(shrincs_verify(MESSAGE, sf_sig, b"", pk))
@@ -197,8 +192,7 @@ class StatefulSigningTest(unittest.TestCase):
     (bytes([FXMSS_SHAPE_BALANCED, 4]), 16),
   ]
 
-  # Exhaust each stateful budget, then check that the next counter produces a
-  # verifiable stateless signature.
+  # Exhaust each stateful budget, then check that the next counter is rejected
   def test_all_stateful_signatures_verify(self):
     for sf_structure, signature_count in self.STRUCTURES:
       with self.subTest(sf_structure=sf_structure.hex()):
@@ -208,19 +202,17 @@ class StatefulSigningTest(unittest.TestCase):
 
         for state_ctr in range(signature_count):
           with self.subTest(state_ctr=state_ctr):
-            sig = shrincs_sign(MESSAGE, b"", sk, state_ctr, None)
+            sig = shrincs_sign_sf(MESSAGE, b"", sk, state_ctr)
             assert not isinstance(sig, Err), sig
             self.assertTrue(shrincs_verify(MESSAGE, sig, b"", pk))
             self.assertEqual(len(sig), stateful_signature_size(sf_structure, state_ctr))
-            # The stateful path ignores opt_rand.
-            self.assertEqual(shrincs_sign(MESSAGE, b"", sk, state_ctr, b"\x01" * 16), sig)
 
-        # Exceeding the stateful budget automatically returns a stateless sig.
+        # Exceeding the stateful budget is rejected.
         with self.subTest(state_ctr=signature_count):
-          sig = shrincs_sign(MESSAGE, b"", sk, signature_count, None)
-          assert not isinstance(sig, Err), sig
-          self.assertEqual(len(sig), SHRINCS_SL_SIGNATURE_SIZE)
-          self.assertTrue(shrincs_verify(MESSAGE, sig, b"", pk))
+          self.assertEqual(
+            shrincs_sign_sf(MESSAGE, b"", sk, signature_count),
+            Err(InvalidStateCounter()),
+          )
 
   # The verifier accepts any constant-sum counter. Signers must still use the lowest one.
   def test_alternative_grinding_counter_gives_valid_stateful_signature(self):
@@ -244,10 +236,10 @@ class StatefulSigningTest(unittest.TestCase):
       return Err(WotsCGrindExhausted())
 
     with patch("impl.shrincs.wots_c_grind_to_constant_sum", grind_from_high_counter):
-      patched_sig = shrincs_sign(MESSAGE, b"", sk, 0, None)
+      patched_sig = shrincs_sign_sf(MESSAGE, b"", sk, 0)
       assert not isinstance(patched_sig, Err), patched_sig
 
-    regular_sig = shrincs_sign(MESSAGE, b"", sk, 0, None)
+    regular_sig = shrincs_sign_sf(MESSAGE, b"", sk, 0)
     assert not isinstance(regular_sig, Err), regular_sig
     self.assertNotEqual(patched_sig, regular_sig)
     self.assertTrue(shrincs_verify(MESSAGE, patched_sig, b"", pk))
@@ -261,7 +253,7 @@ class StatefulSigningTest(unittest.TestCase):
     sk, pk = keypair
     for state_ctr in (31, 32, 63, 64, 127, 128, 144, 255):
       with self.subTest(state_ctr=state_ctr):
-        sig = shrincs_sign(MESSAGE, b"", sk, state_ctr, None)
+        sig = shrincs_sign_sf(MESSAGE, b"", sk, state_ctr)
         assert not isinstance(sig, Err), sig
         self.assertEqual(len(sig), stateful_signature_size(sf_structure, state_ctr))
         self.assertTrue(shrincs_verify(MESSAGE, sig, b"", pk))
@@ -275,7 +267,7 @@ class StatefulSigningTest(unittest.TestCase):
     for structure in REFUSED_STRUCTURES:
       with self.subTest(sf_structure=structure.hex()):
         self.assertEqual(
-          shrincs_sign(MESSAGE, b"", with_structure(sk, structure), 0, None),
+          shrincs_sign_sf(MESSAGE, b"", with_structure(sk, structure), 0),
           Err(InvalidFxmssStructure()),
         )
 
@@ -286,19 +278,15 @@ class StatelessSigningTest(unittest.TestCase):
     assert not isinstance(keypair, Err), keypair
     sk, pk = keypair
 
-    sig = shrincs_sign(MESSAGE, b"", sk, None, None)
-    assert not isinstance(sig, Err), sig
+    sig = shrincs_sign_sl(MESSAGE, b"", sk, None)
     self.assertEqual(len(sig), SHRINCS_SL_SIGNATURE_SIZE)
     self.assertTrue(shrincs_verify(MESSAGE, sig, b"", pk))
 
     # Test the hedged variant of SPHINCS.
     opt_rand1 = bytes.fromhex("9d6b1c2ef08a4375b26d0f9c81e7a430")
     opt_rand2 = bytes.fromhex("ee4f33b5d72d63654113e2201144f24c")
-    sig_randomized_1 = shrincs_sign(MESSAGE, b"", sk, None, opt_rand1)
-    assert not isinstance(sig_randomized_1, Err), sig_randomized_1
-
-    sig_randomized_2 = shrincs_sign(MESSAGE, b"", sk, None, opt_rand2)
-    assert not isinstance(sig_randomized_2, Err), sig_randomized_2
+    sig_randomized_1 = shrincs_sign_sl(MESSAGE, b"", sk, opt_rand1)
+    sig_randomized_2 = shrincs_sign_sl(MESSAGE, b"", sk, opt_rand2)
     self.assertNotEqual(sig_randomized_1, sig)
     self.assertNotEqual(sig_randomized_2, sig)
     self.assertNotEqual(sig_randomized_1, sig_randomized_2)
@@ -312,25 +300,19 @@ class StatelessSigningTest(unittest.TestCase):
     assert not isinstance(keypair, Err), keypair
     sk, pk = keypair
 
-    sig_a = shrincs_sign(MESSAGE, b"", sk, None, None)
-    assert not isinstance(sig_a, Err), sig_a
-
-    sig_b = shrincs_sign(MESSAGE, b"", sk, None, None)
-    assert not isinstance(sig_b, Err), sig_b
+    sig_a = shrincs_sign_sl(MESSAGE, b"", sk, None)
+    sig_b = shrincs_sign_sl(MESSAGE, b"", sk, None)
     self.assertEqual(sig_a, sig_b)
 
-  # Unsupported structures are refused even when signing statelessly.
-  def test_stateless_signing_refuses_unsupported_structure(self):
+  # Stateless signing does not inspect the tree structure.
+  def test_stateless_signing_ignores_unsupported_structure(self):
     keypair = shrincs_keygen(SEED1, bytes([FXMSS_SHAPE_UNBALANCED, 3]))
     assert not isinstance(keypair, Err), keypair
-    sk, _ = keypair
+    sk, pk = keypair
 
-    for structure in REFUSED_STRUCTURES:
-      with self.subTest(sf_structure=structure.hex()):
-        self.assertEqual(
-          shrincs_sign(MESSAGE, b"", with_structure(sk, structure), None, None),
-          Err(InvalidFxmssStructure()),
-        )
+    sig = shrincs_sign_sl(MESSAGE, b"", with_structure(sk, REFUSED_STRUCTURES[0]), None)
+    self.assertEqual(len(sig), SHRINCS_SL_SIGNATURE_SIZE)
+    self.assertTrue(shrincs_verify(MESSAGE, sig, b"", pk))
 
 
 class LongMessageTest(unittest.TestCase):
@@ -339,7 +321,7 @@ class LongMessageTest(unittest.TestCase):
     assert not isinstance(keypair, Err), keypair
     sk, pk = keypair
 
-    sig = shrincs_sign(LONG_MESSAGE, b"", sk, 0, None)
+    sig = shrincs_sign_sf(LONG_MESSAGE, b"", sk, 0)
     assert not isinstance(sig, Err), sig
     self.assertLess(len(sig), SHRINCS_SL_SIGNATURE_SIZE)
     self.assertTrue(shrincs_verify(LONG_MESSAGE, sig, b"", pk))
@@ -353,8 +335,7 @@ class LongMessageTest(unittest.TestCase):
     assert not isinstance(keypair, Err), keypair
     sk, pk = keypair
 
-    sig = shrincs_sign(LONG_MESSAGE, b"", sk, None, None)
-    assert not isinstance(sig, Err), sig
+    sig = shrincs_sign_sl(LONG_MESSAGE, b"", sk, None)
     self.assertEqual(len(sig), SHRINCS_SL_SIGNATURE_SIZE)
     self.assertTrue(shrincs_verify(LONG_MESSAGE, sig, b"", pk))
     self.assertFalse(
@@ -366,12 +347,12 @@ class LongMessageTest(unittest.TestCase):
 
 # Sigs must verify only under the context used by the signer.
 class ContextBindingTest(unittest.TestCase):
-  def assert_context_binding(self, state_ctr: Optional[int]) -> None:
+  def test_stateful_signature_is_bound_to_context(self):
     keypair = shrincs_keygen(SEED1, bytes([FXMSS_SHAPE_UNBALANCED, 3]))
     assert not isinstance(keypair, Err), keypair
     sk, pk = keypair
 
-    sig = shrincs_sign(MESSAGE, b"ctx-one", sk, state_ctr, None)
+    sig = shrincs_sign_sf(MESSAGE, b"ctx-one", sk, 0)
     assert not isinstance(sig, Err), sig
     self.assertTrue(shrincs_verify(MESSAGE, sig, b"ctx-one", pk))
     self.assertFalse(shrincs_verify(MESSAGE, sig, b"", pk))
@@ -379,15 +360,37 @@ class ContextBindingTest(unittest.TestCase):
 
     # The longest valid context is accepted.
     max_ctx = bytes(255)
-    sig = shrincs_sign(MESSAGE, max_ctx, sk, state_ctr, None)
+    sig = shrincs_sign_sf(MESSAGE, max_ctx, sk, 0)
     assert not isinstance(sig, Err), sig
     self.assertTrue(shrincs_verify(MESSAGE, sig, max_ctx, pk))
 
-  def test_stateful_signature_is_bound_to_context(self):
-    self.assert_context_binding(0)
-
   def test_stateless_signature_is_bound_to_context(self):
-    self.assert_context_binding(None)
+    keypair = shrincs_keygen(SEED1, bytes([FXMSS_SHAPE_UNBALANCED, 3]))
+    assert not isinstance(keypair, Err), keypair
+    sk, pk = keypair
+
+    sig = shrincs_sign_sl(MESSAGE, b"ctx-one", sk, None)
+    self.assertTrue(shrincs_verify(MESSAGE, sig, b"ctx-one", pk))
+    self.assertFalse(shrincs_verify(MESSAGE, sig, b"", pk))
+    self.assertFalse(shrincs_verify(MESSAGE, sig, b"ctx-two", pk))
+
+    # The longest valid context is accepted.
+    max_ctx = bytes(255)
+    sig = shrincs_sign_sl(MESSAGE, max_ctx, sk, None)
+    self.assertTrue(shrincs_verify(MESSAGE, sig, max_ctx, pk))
+
+  def test_overlong_context_is_rejected_by_verifier(self):
+    keypair = shrincs_keygen(SEED1, bytes([FXMSS_SHAPE_UNBALANCED, 3]))
+    assert not isinstance(keypair, Err), keypair
+    sk, pk = keypair
+
+    sf_sig = shrincs_sign_sf(MESSAGE, b"", sk, 0)
+    assert not isinstance(sf_sig, Err), sf_sig
+    sl_sig = shrincs_sign_sl(MESSAGE, b"", sk, None)
+    ctx = bytes(256)
+
+    self.assertFalse(shrincs_verify(MESSAGE, sf_sig, ctx, pk))
+    self.assertFalse(shrincs_verify(MESSAGE, sl_sig, ctx, pk))
 
 
 class TamperRejectionTest(unittest.TestCase):
@@ -404,11 +407,10 @@ class TamperRejectionTest(unittest.TestCase):
     assert not isinstance(keypair, Err), keypair
     cls.sk, cls.pk = keypair
 
-    sf_sig = shrincs_sign(MESSAGE, b"", cls.sk, 0, None)
+    sf_sig = shrincs_sign_sf(MESSAGE, b"", cls.sk, 0)
     assert not isinstance(sf_sig, Err), sf_sig
 
-    sl_sig = shrincs_sign(MESSAGE, b"", cls.sk, None, None)
-    assert not isinstance(sl_sig, Err), sl_sig
+    sl_sig = shrincs_sign_sl(MESSAGE, b"", cls.sk, None)
     cls.sf_sig = sf_sig
     cls.sl_sig = sl_sig
 
