@@ -723,7 +723,7 @@ def invalid_fxmss_node_index(fx: Fixture) -> InvalidSignatureVector:
   Overwrite the encoded FXMSS node index so it no longer points at the leaf the
   signature was made with. Where possible we use the smallest out-of-range value,
   2**leaf_depth. This should hit the verifier's check which asserts an index below
-  2**leaf_depth. Otherwise the next in-range index is used.
+  2**leaf_depth. Otherwise the sibling index is used.
   """
   assert fx.path == 'stateful'
   leaf_depth = shrincs.FXMSS_HEIGHT - fx.sig[0]
@@ -734,7 +734,7 @@ def invalid_fxmss_node_index(fx: Fixture) -> InvalidSignatureVector:
     mutated_index = 2 ** leaf_depth
   else:
     leaf_index = from_bytes(fx.sig[index_offset:index_offset + leaf_index_size])
-    mutated_index = leaf_index + 1
+    mutated_index = leaf_index ^ 1
 
   mutated = bytearray(fx.sig)
   mutated[index_offset:index_offset + leaf_index_size] = to_bytes(mutated_index, leaf_index_size)
