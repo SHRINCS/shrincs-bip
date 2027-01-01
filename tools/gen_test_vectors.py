@@ -3,7 +3,7 @@ from unittest.mock import patch
 from impl import shrincs
 from impl.shrincs import (
   Bytes, Result, FXMSS_SIGNATURE_SIZE_MIN, FXMSS_SIGNATURE_SIZE_MAX, to_bytes,
-  ceildiv
+  from_bytes, ceildiv
 )
 from binascii import hexlify, unhexlify
 import csv
@@ -632,9 +632,9 @@ def incorrect_wots_c_counter(fx: Fixture) -> InvalidSignatureVector:
   leaf_depth = shrincs.FXMSS_HEIGHT - fx.sig[0]
   leaf_index_size = ceildiv(min(leaf_depth, shrincs.FXMSS_INDEX_BITS), 8)
   counter_offset = 1 + 16 + leaf_index_size
-  counter = (int.from_bytes(fx.sig[counter_offset:counter_offset + 2]) + 1) & 0xFFFF
+  counter = (from_bytes(fx.sig[counter_offset:counter_offset + 2]) + 1) & 0xFFFF
   mutated = bytearray(fx.sig)
-  mutated[counter_offset:counter_offset + 2] = counter.to_bytes(2)
+  mutated[counter_offset:counter_offset + 2] = to_bytes(counter, 2)
   return fx.mutation(
     comment='Incorrect WOTS+C counter: no longer maps to the index set of the signed chains (stateful)',
     signature=bytes(mutated),
@@ -733,12 +733,11 @@ def invalid_fxmss_node_index(fx: Fixture) -> InvalidSignatureVector:
   if leaf_depth < shrincs.FXMSS_INDEX_BITS and leaf_depth % 8 != 0:
     mutated_index = 2 ** leaf_depth
   else:
-    leaf_index = int.from_bytes(fx.sig[index_offset:index_offset + leaf_index_size])
+    leaf_index = from_bytes(fx.sig[index_offset:index_offset + leaf_index_size])
     mutated_index = leaf_index + 1
-    assert mutated_index < 256 ** leaf_index_size
 
   mutated = bytearray(fx.sig)
-  mutated[index_offset:index_offset + leaf_index_size] = mutated_index.to_bytes(leaf_index_size)
+  mutated[index_offset:index_offset + leaf_index_size] = to_bytes(mutated_index, leaf_index_size)
   return fx.mutation(
     comment='Invalid FXMSS node index (stateful)',
     signature=bytes(mutated),
