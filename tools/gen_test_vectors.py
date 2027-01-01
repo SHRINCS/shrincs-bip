@@ -169,15 +169,27 @@ SIGNATURES_VALID_TEST_VEC_INPUTS = [
 def generate_signatures_valid_test_vectors() -> None:
   rows = []
   for fixture_number, inp in enumerate(SIGNATURES_VALID_TEST_VEC_INPUTS, start=1):
-    signature = shrincs.shrincs_sign(
-      inp.message,
-      inp.ctx,
-      inp.seckey,
-      inp.state_ctr,
-      inp.opt_rand
-    )
-    if isinstance(signature, shrincs.Err):
-      raise ValueError(f'signing failed for signature vector {fixture_number}: {signature.error!r}')
+    if inp.state_ctr is None:
+      signature = shrincs.shrincs_sign_sl(
+        inp.message,
+        inp.ctx,
+        inp.seckey,
+        inp.opt_rand
+      )
+    else:
+      if inp.opt_rand is not None:
+        raise ValueError(
+          f'stateful signature vector {fixture_number} provides unused opt_rand'
+        )
+      sf_signature = shrincs.shrincs_sign_sf(
+        inp.message,
+        inp.ctx,
+        inp.seckey,
+        inp.state_ctr
+      )
+      if isinstance(sf_signature, shrincs.Err):
+        raise ValueError(f'signing failed for signature vector {fixture_number}: {sf_signature.error!r}')
+      signature = sf_signature
 
     pubkey = shrincs.shrincs_pubkey_from_seckey(inp.seckey)
     if not shrincs.shrincs_verify(inp.message, signature, inp.ctx, pubkey):

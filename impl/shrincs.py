@@ -182,8 +182,8 @@ SF_WOTS_C_GRIND = 22
 #  Entry assertions state additional input preconditions. Callers MUST satisfy
 #  them, together with the input annotations, before invoking the function. A
 #  range stated for an output is a postcondition, and callers MAY rely on it.
-#  No entry assertion fails when the inputs of shrincs_keygen, shrincs_sign and
-#  shrincs_verify meet their annotations.
+#  No entry assertion fails when the inputs of shrincs_keygen, shrincs_sign_sf,
+#  shrincs_sign_sl and shrincs_verify meet their annotations.
 
 class LEN:
   """
@@ -251,8 +251,8 @@ class WotsCGrindExhausted(ShrincsError):
   """No WOTS+C counter yielded the required sum."""
 
 @dataclass(frozen=True)
-class ContextTooLong(ShrincsError):
-  """The context is longer than 255 bytes."""
+class InvalidStateCounter(ShrincsError):
+  """The state counter is out of range for the FXMSS tree structure."""
 
 
 #  Addresses
@@ -1747,7 +1747,7 @@ def shrincs_pubkey_from_seckey(shrincs_seckey: Bytes[82]) -> Bytes[48]:
   return shrincs_seckey[32:64] + shrincs_seckey[66:82]
 
 def shrincs_sf_leaf_select(
-    sf_structure: Bytes[2], state_ctr: Optional[UInt64]
+    sf_structure: Bytes[2], state_ctr: UInt64
 ) -> Optional[tuple[UInt32, UInt8]]:
   """
   The SHRINCS stateful-path leaf-selection function. Computes the position `(index, height)` of the
@@ -1756,14 +1756,14 @@ def shrincs_sf_leaf_select(
   - Inputs:
     - `sf_structure`: a valid 2-byte FXMSS structure, with a supported shape and depth.
     - `state_ctr`: a 64-bit unsigned integer, the number of stateful signing attempts made by the
-      keypair, or `None`.
+      keypair.
   - Outputs:
     - a 32-bit unsigned integer, the left-to-right index of the next WOTS+C leaf in the FXMSS tree.
     - an 8-bit unsigned integer, equal to `FXMSS_HEIGHT` minus the depth of the next WOTS+C leaf.
 
-  Returns `None` if `state_ctr` is `None`, or if it is at least the number of WOTS+C leaves in the
-  FXMSS tree (as defined by its structure). A depth-zero tree has no usable leaf; both
-  `shrincs_keygen` and `shrincs_sign` reject a depth-zero structure outright.
+  Returns `None` if `state_ctr` is at least the number of WOTS+C leaves in the FXMSS tree (as
+  defined by its structure). A depth-zero tree has no usable leaf; both `shrincs_keygen` and
+  `shrincs_sign_sf` reject a depth-zero structure outright.
 
   This function is only used in the stateful path, and only by the signer.
   """
@@ -1772,9 +1772,6 @@ def shrincs_sf_leaf_select(
   assert tree_shape == FXMSS_SHAPE_UNBALANCED or tree_shape == FXMSS_SHAPE_BALANCED
   assert tree_shape != FXMSS_SHAPE_BALANCED or tree_depth <= BXMSS_MAX_DEPTH
   assert tree_depth != 0
-
-  if state_ctr is None:
-    return None
 
   if tree_shape == FXMSS_SHAPE_UNBALANCED:
     if state_ctr == tree_depth:
@@ -1788,38 +1785,32 @@ def shrincs_sf_leaf_select(
   # The counter is out of range for this tree.
   return None
 
-def shrincs_sign(
+def shrincs_sign_sf(
     message: Bytes[:2**61 - 384],
-    ctx: bytes,
+    ctx: Bytes[:255],
     shrincs_seckey: Bytes[82],
-    state_ctr: Optional[UInt64],
-    opt_rand: Optional[Bytes[16]],
+    state_ctr: UInt64,
 ) -> Result[
-    Union[Bytes[SHRINCS_SL_SIGNATURE_SIZE],
-          Bytes[SHRINCS_SF_SIGNATURE_SIZE_MIN:SHRINCS_SF_SIGNATURE_SIZE_MAX]],
-    Union[ContextTooLong, InvalidFxmssStructure, WotsCGrindExhausted],
+    Bytes[SHRINCS_SF_SIGNATURE_SIZE_MIN:SHRINCS_SF_SIGNATURE_SIZE_MAX],
+    Union[InvalidFxmssStructure, InvalidStateCounter, WotsCGrindExhausted],
 ]:
   """
-  The SHRINCS signing function. Signs `message` and `ctx` with the serialized secret key
-  `shrincs_seckey` on the stateful FXMSS path when `state_ctr` selects a usable leaf, or on the
-  stateless SLH-DSA path otherwise.
+  The SHRINCS stateful signing function. Signs `message` and `ctx` with the serialized secret key
+  `shrincs_seckey` on the stateful FXMSS path, selecting the WOTS+C leaf with `state_ctr`.
   Verifiers MUST use `shrincs_verify` with the same `ctx`.
 
   - Inputs:
     - `message`: a message of at most `2**61 - 384` bytes.
-    - `ctx`: a candidate context. Any length over 255 bytes is not a valid context, and returns
-      `Err(ContextTooLong())`.
+    - `ctx`: a context of at most 255 bytes.
     - `shrincs_seckey`: an 82-byte SHRINCS secret key.
     - `state_ctr`: a 64-bit unsigned integer, the number of stateful signing attempts made by the
-      keypair, or `None` to sign statelessly.
-    - `opt_rand`: 16 bytes of additional randomness, or `None` for deterministic SLH-DSA signing.
-      The stateful path ignores this argument.
+      keypair. It MUST be a valid counter for the FXMSS tree structure encoded in `shrincs_seckey`.
   - Output:
-    - a `SHRINCS_SL_SIGNATURE_SIZE`-byte stateless signature, or a stateful signature of at least
-      `SHRINCS_SF_SIGNATURE_SIZE_MIN` bytes and at most `SHRINCS_SF_SIGNATURE_SIZE_MAX` bytes,
-      or `Err(ContextTooLong())` or `Err(InvalidFxmssStructure())` or `Err(WotsCGrindExhausted())`.
+    - a stateful signature of at least `SHRINCS_SF_SIGNATURE_SIZE_MIN` bytes and at most
+      `SHRINCS_SF_SIGNATURE_SIZE_MAX` bytes, or `Err(InvalidFxmssStructure())` or
+      `Err(InvalidStateCounter())` or `Err(WotsCGrindExhausted())`.
 
-  This function is used only by the signer.
+  This function is only used in the stateful path, and only by the signer.
 
   > [!WARNING]
   > The two-byte FXMSS tree structure encoded in `shrincs_seckey`, consisting of a shape byte followed
@@ -1832,12 +1823,9 @@ def shrincs_sign(
   > Using the same key to sign different `(message, ctx)` pairs with the same `state_ctr` is
   > a security vulnerability. The caller MUST follow [On Managing State](#on-managing-state).
   > If incrementing the last usable counter would exceed the signer's supported counter range,
-  > the caller MUST durably record exhaustion before signing with that counter and pass `None`
-  > on subsequent calls.
+  > the caller MUST durably record exhaustion before signing with that counter and use
+  > `shrincs_sign_sl` on subsequent calls.
   """
-  if len(ctx) > 255:
-    return Err(ContextTooLong())
-
   sk_seed      = shrincs_seckey[0:16]
   sk_prf       = shrincs_seckey[16:32]
   pk_seed      = shrincs_seckey[32:48]
@@ -1854,13 +1842,9 @@ def shrincs_sign(
     return Err(InvalidFxmssStructure())
 
   leaf_position = shrincs_sf_leaf_select(sf_structure, state_ctr)
-
-  # Stateless signing path.
   if leaf_position is None:
-    # Bind the stateless signature to the stateful keypair.
-    return to_bytes(FXMSS_HEIGHT, 1) + slh_dsa_sign(sf_root + message, ctx, sk_seed, sk_prf, pk_seed, sl_root, opt_rand)
+    return Err(InvalidStateCounter())
 
-  # Stateful signing path.
   leaf_index, leaf_height = leaf_position
 
   # Bind the stateful signature to the stateless keypair and context in the
@@ -1884,6 +1868,36 @@ def shrincs_sign(
   leaf_index_bytes = to_bytes(leaf_index, ceildiv(min(leaf_depth, FXMSS_INDEX_BITS), 8))
 
   return to_bytes(leaf_height, 1) + R + leaf_index_bytes + fxmss_signature
+
+def shrincs_sign_sl(
+    message: Bytes[:2**61 - 384],
+    ctx: Bytes[:255],
+    shrincs_seckey: Bytes[82],
+    opt_rand: Optional[Bytes[16]],
+) -> Bytes[SHRINCS_SL_SIGNATURE_SIZE]:
+  """
+  The SHRINCS stateless signing function. Signs `message` and `ctx` with the serialized secret key
+  `shrincs_seckey` on the stateless SLH-DSA path. Verifiers MUST use `shrincs_verify` with the
+  same `ctx`.
+
+  - Inputs:
+    - `message`: a message of at most `2**61 - 384` bytes.
+    - `ctx`: a context of at most 255 bytes.
+    - `shrincs_seckey`: an 82-byte SHRINCS secret key.
+    - `opt_rand`: 16 bytes of additional randomness, or `None` for deterministic SLH-DSA signing.
+  - Output:
+    - a `SHRINCS_SL_SIGNATURE_SIZE`-byte stateless signature.
+
+  This function is only used in the stateless path, and only by the signer.
+  """
+  sk_seed = shrincs_seckey[0:16]
+  sk_prf  = shrincs_seckey[16:32]
+  pk_seed = shrincs_seckey[32:48]
+  sl_root = shrincs_seckey[48:64]
+  sf_root = shrincs_seckey[66:82]
+
+  # Bind the stateless signature to the stateful keypair.
+  return to_bytes(FXMSS_HEIGHT, 1) + slh_dsa_sign(sf_root + message, ctx, sk_seed, sk_prf, pk_seed, sl_root, opt_rand)
 
 def shrincs_verify(
     message: Bytes[:2**61 - 384], signature: bytes, ctx: bytes, shrincs_pubkey: bytes
