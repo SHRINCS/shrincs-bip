@@ -1,6 +1,6 @@
 PYTHON       ?= python3
 MYPY         ?= mypy
-MYPY_TARGETS ?= impl tests tools/gen_test_vectors.py
+MYPY_TARGETS ?= impl tests tools
 ARGS         ?=
 
 .PHONY: all test unit integration fuzz lint template vectors clean bip-shrincs

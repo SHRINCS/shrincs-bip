@@ -90,6 +90,7 @@ class SpecFunction:
     #  It also keeps a comment which introduces whatever follows, so stop at
     #  the blank line which separates one from the body it would follow.
     block_end = starts_at + len(inspect.getblock(shrincs_source_lines[starts_at:]))
+    assert node.end_lineno is not None
     ends_at = node.end_lineno
     while ends_at < block_end and shrincs_code_lines[ends_at].strip():
       ends_at += 1
