@@ -222,6 +222,15 @@ class StatefulSigningTest(unittest.TestCase):
           self.assertEqual(len(sig), SHRINCS_SL_SIGNATURE_SIZE)
           self.assertTrue(shrincs_verify(MESSAGE, sig, b"", pk))
 
+  def test_grinding_exhaustion_reaches_signer(self):
+    keys = shrincs_keygen(SEED1, bytes([FXMSS_SHAPE_UNBALANCED, 1]))
+    assert not isinstance(keys, Err), keys
+    sk, _ = keys
+
+    with patch("impl.shrincs.wots_c_map_digest", lambda *_: None):
+      result = shrincs_sign(MESSAGE, b"", sk, 0, None)
+    self.assertEqual(result, Err(WotsCGrindExhausted()))
+
   # The verifier accepts any constant-sum counter. Signers must still use the lowest one.
   def test_alternative_grinding_counter_gives_valid_stateful_signature(self):
     keypair = shrincs_keygen(SEED1, bytes([FXMSS_SHAPE_UNBALANCED, 3]))
