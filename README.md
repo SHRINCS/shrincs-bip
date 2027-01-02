@@ -25,8 +25,7 @@ make template
 A simple git pre-commit validation hook is available in [`tools/pre-commit`](./tools/pre-commit), to remind you to run the templating script if needed before committing.
 
 ```
-git show HEAD:tools/pre-commit > .git/hooks/pre-commit
-chmod +x .git/hooks/pre-commit
+cp tools/pre-commit .git/hooks
 ```
 
 
