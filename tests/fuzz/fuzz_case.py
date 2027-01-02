@@ -24,6 +24,7 @@ from functools import wraps
 from typing import Any
 
 from impl import shrincs
+from tools.common import flip_bit
 
 FUZZ_SEED = int(os.environ.get("SHRINCS_FUZZ_SEED", "0x5eed"), 0)
 FUZZ_ITERS = int(os.environ.get("SHRINCS_FUZZ_ITERS", "1"))
@@ -34,16 +35,6 @@ def derive_seed(base: int, label: str) -> int:
 
 def rand_bytes(rng: random.Random, length: int) -> bytes:
   return bytes(rng.getrandbits(8) for _ in range(length))
-
-def flip_bit(data: bytes, index: int) -> bytes:
-  """
-  Return a copy of `data` with the bit at index `index` flipped, counting bits
-  from the most significant bit of the first byte.
-  """
-  mutated = bytearray(data)
-  mutated[index // 8] ^= 0x80 >> (index % 8)
-  return bytes(mutated)
-
 def fuzz(cases: int) -> Callable:
   """
   Turn a test method taking `(self, rng, case)` into a fuzz test.

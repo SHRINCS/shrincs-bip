@@ -12,6 +12,7 @@ from impl.shrincs import (
   shrincs_pubkey_from_seckey, shrincs_sign, shrincs_sf_leaf_select, shrincs_verify,
   wots_c_grind_to_constant_sum, wots_c_map_digest,
 )
+from tools.common import flip_bit
 
 
 MESSAGE = b"foobar!"
@@ -47,15 +48,6 @@ REFUSED_STRUCTURES = [
   bytes([FXMSS_SHAPE_UNBALANCED, 0]),
   bytes([FXMSS_SHAPE_BALANCED, 0]),
 ]
-
-def flip_bit(data: bytes, index: int) -> bytes:
-  """
-  Return a copy of `data` with the bit at index `index` flipped, counting bits
-  from the most significant bit of the first byte.
-  """
-  mutated = bytearray(data)
-  mutated[index // 8] ^= 0x80 >> (index % 8)
-  return bytes(mutated)
 
 
 def stateful_signature_size(sf_structure: bytes, state_ctr: int) -> int:
