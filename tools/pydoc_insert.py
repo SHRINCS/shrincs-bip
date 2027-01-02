@@ -91,6 +91,7 @@ class SpecFunction:
     #  the blank line which separates one from the body it would follow.
     block_end = starts_at + len(inspect.getblock(shrincs_source_lines[starts_at:]))
     ends_at = node.end_lineno
+    assert ends_at is not None
     while ends_at < block_end and shrincs_code_lines[ends_at].strip():
       ends_at += 1
 
@@ -102,9 +103,26 @@ class SpecFunction:
 
 
 regex_doc_start = r"^<!-- DOC START (\w+) -->\W*$"
-regex_const = r"<!-- CONST START (\w+) -->.*?<!-- CONST END (\w+) -->"
+regex_const_marker = re.compile(r"<!-- CONST (START|END) (\w+) -->")
 address_types_start = '<!-- ADDRESS TYPES START -->'
 address_types_end = '<!-- ADDRESS TYPES END -->'
+
+def render_constants(line: str, line_number: int) -> str:
+  parts = []
+  pos = 0
+  markers = regex_const_marker.finditer(line)
+  for start in markers:
+    kind, name = start.groups()
+    if kind != 'START':
+      raise RuntimeError(f'failed to find CONST START for {name} on line {line_number}')
+    end = next(markers, None)
+    if end is None or end.groups() != ('END', name):
+      raise RuntimeError(f'failed to find CONST END for {name} on line {line_number}')
+    parts.append(line[pos:start.end()])
+    parts.append(str(getattr(meta, name)))
+    pos = end.start()
+  return ''.join(parts) + line[pos:]
+
 
 if __name__ == "__main__":
   parser = ArgumentParser(description="SHRINCS.md templating script.")
@@ -120,7 +138,6 @@ if __name__ == "__main__":
     i = 0
     while i < len(markdown_lines):
       doc_start_match = re.match(regex_doc_start, markdown_lines[i])
-      const_start_match = re.search(regex_const, markdown_lines[i])
       if markdown_lines[i].rstrip() == address_types_start:
         out.write(markdown_lines[i])
         out.write('```py\n')
@@ -152,20 +169,8 @@ if __name__ == "__main__":
           if i >= len(markdown_lines):
             raise RuntimeError("failed to find closing <!-- DOC END %s --> comment" % definition_name)
 
-      elif const_start_match:
-        line = markdown_lines[i]
-        for match in re.finditer(regex_const, markdown_lines[i]):
-          matched_string = match.group(0)
-          const_identifier = match.group(1)
-          if match.group(2) != const_identifier:
-            raise RuntimeError(f'failed to find CONST END for {const_identifier}')
-          const_value = meta.__getattribute__(const_identifier)
-          substitution = f"<!-- CONST START {const_identifier} -->{const_value}<!-- CONST END {const_identifier} -->"
-          line = line.replace(matched_string, substitution)
-        out.write(line)
-
       else:
-        out.write(markdown_lines[i])
+        out.write(render_constants(markdown_lines[i], i + 1))
 
       i += 1
 
